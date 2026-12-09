@@ -21,6 +21,7 @@ a:hover { color: #555; }
 body .rounded-4, body .rounded-3, body .rounded-2, body .rounded, body .rounded-pill { border-radius: 0 !important; }
 .app-nav { background: var(--black); border-bottom: 1px solid #333; box-shadow: none; }
 .navbar-brand { letter-spacing: .025em; }
+.brand-mark { display: inline-grid; place-items: center; width: 25px; height: 25px; margin-right: .55rem; background: var(--white); color: var(--black); font-size: .62rem; letter-spacing: -.04em; vertical-align: middle; }
 .hero-panel { color: var(--white); background: linear-gradient(125deg, #171717 0%, #050505 100%); min-height: 330px; border: 1px solid #333; }
 .eyebrow, .section-kicker { font-size: .7rem; font-weight: 750; letter-spacing: .16em; color: #777; }
 .eyebrow { color: #c5c5c5; }
