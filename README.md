@@ -17,6 +17,7 @@ The guest landing page is public. After login, the site sends users to a dashboa
 ### Customer
 
 - Register with email and password, verify the six-digit code, sign in, or request a password reset by email.
+- View and edit the account name and phone number, browse approved company profiles, and copy a company's overseas warehouse address.
 - Join multiple approved cargo companies.
 - See packages from every joined company in one dashboard.
 - Search by tracking number and see company, shipment details, saved tariff price, current state, and timestamped status history.
@@ -25,20 +26,21 @@ The guest landing page is public. After login, the site sends users to a dashboa
 ### Cargo company
 
 - Register and verify its account. The company waits for administrator approval before managing cargo.
+- View and edit its profile, including the overseas warehouse address shown on its public company profile.
 - Create and edit its own tariffs and set a tariff inactive.
-- Register a package only for a customer joined to that company and use only its own tariff.
+- Register a package using only its own tariff. The recipient is linked automatically by email or phone when a unique CargoHub account matches; unmatched recipients are retained as external orders.
 - Update shipment status and location, view its own customer list, and manage payment state.
 - See and reply to its own conversations.
 
 ### Administrator
 
-- Use the admin dashboard to approve or suspend companies and review activity and platform totals.
-- Use `/admin/` to inspect and manage users, companies, packages, payments, messages, notifications, and audit records.
+- Use the custom admin dashboard to approve or suspend companies, manage accounts and shipments, maintain company tariffs, update payments, and review audit activity.
+- A company can only be approved after its owner's email is verified. Super admins can create additional super-admin accounts from the user-management page.
 
 ## Data rules
 
 - One customer can connect to multiple companies through `CompanyCustomer`.
-- Every package references one company, one customer, and one of that company's tariffs.
+- Every package references one company and one of that company's tariffs. Its customer link is optional so external orders can be tracked without a CargoHub account.
 - Package price and tariff values are snapshotted at registration, so later tariff edits do not change older shipments.
 - Status changes append to `CargoStatusHistory`.
 - Company views always filter by the logged-in owner's company. Customers only see their own records; administrators can oversee all records.

@@ -1,0 +1,45 @@
+{% extends 'cargo/layout.html' %}
+{% block title %}Карго компаниуд · CargoHub{% endblock %}
+{% block content %}
+<header class="directory-page-heading">
+  <div>
+    <div class="section-kicker">БАТАЛГААЖСАН ТҮНШҮҮД</div>
+    <h1>Карго компаниуд</h1>
+    <p>Үнэлгээ болон үйлчилгээний мэдээллээр нь харьцуулж, тохирох каргогоо сонгоорой.</p>
+  </div>
+</header>
+<form method="get" class="directory-search">
+  <label class="visually-hidden" for="company-search">Компанийн нэр</label>
+  <input id="company-search" class="form-control" name="q" value="{{ query }}" placeholder="Компанийн нэрээр хайх">
+  <button class="btn btn-primary" type="submit">Хайх <span aria-hidden="true">→</span></button>
+</form>
+<div class="directory-results-label">{% if query %}“{{ query }}” хайлтын үр дүн{% else %}{{ companies|length }} компани{% endif %}</div>
+<div class="row g-3">
+  {% for company in companies %}
+    <div class="col-md-6 col-xl-4">
+      <article class="directory-card directory-grid-card h-100">
+        <a class="directory-card-main" href="{% url 'company_public_profile' company.pk %}">
+          <div class="directory-card-heading">
+            {% include 'cargo/company_logo.html' with company=company logo_class='company-logo' %}
+            <div class="company-card-id">
+              <h2>{{ company.name }}</h2>
+              <span class="company-card-phone">{{ company.phone }}</span>
+            </div>
+            <span class="company-card-arrow" aria-hidden="true">↗</span>
+          </div>
+          <div class="company-rating-line">
+            {% if company.review_count %}
+              {% include 'cargo/rating_stars.html' with rating=company.average_rating %}
+              <strong>{{ company.average_rating|floatformat:1 }}</strong><span class="rating-count">({{ company.review_count }} үнэлгээ)</span>
+            {% else %}<span class="rating-empty">Үнэлгээ аваагүй</span>{% endif %}
+          </div>
+          <p class="company-card-address">{{ company.warehouse_address|default:company.address|default:'Хаяг оруулаагүй'|truncatechars:112 }}</p>
+        </a>
+        <a class="directory-card-footer" href="{% url 'company_public_profile' company.pk %}">Үйлчилгээ ба үнэлгээ харах <span aria-hidden="true">→</span></a>
+      </article>
+    </div>
+  {% empty %}
+    <div class="col-12"><div class="empty-state">{% if query %}Ийм нэртэй баталгаажсан компани олдсонгүй.{% else %}Баталгаажсан компани хараахан алга.{% endif %}</div></div>
+  {% endfor %}
+</div>
+{% endblock %}

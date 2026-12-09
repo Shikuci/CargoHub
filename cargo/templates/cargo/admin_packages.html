@@ -1,0 +1,10 @@
+{% extends 'cargo/admin_layout.html' %}
+{% block title %}Ачаа удирдах · CargoHub{% endblock %}
+{% block content %}
+<header class="page-heading"><div><div class="section-kicker">АДМИН · ХҮРГЭЛТ</div><h1 class="h2 fw-bold">Бүх ачаа</h1><p class="text-secondary mb-0">Хүлээн авагчийн account байгаа эсэхээс үл хамааран бүртгэлүүдийг хянах.</p></div></header>
+<form method="get" class="input-group my-4"><input class="form-control" name="q" value="{{ query }}" placeholder="Tracking, хүлээн авагч эсвэл компани"><button class="btn btn-primary">Хайх</button></form>
+<section class="card section-card"><div class="table-responsive"><table class="table align-middle mb-0"><thead><tr><th>Tracking / хүлээн авагч</th><th>Компани</th><th>Ачаа</th><th>Үнэ</th><th>Төлөв шинэчлэх</th></tr></thead><tbody>
+{% for p in packages %}<tr><td><a href="{% url 'tracking' %}?tracking_number={{ p.tracking_number }}">{{ p.tracking_number }}</a><div>{{ p.recipient_name }}</div><div class="small text-secondary">{{ p.recipient_email|default:p.recipient_phone|default:'Холбоо барих мэдээлэлгүй' }}</div>{% if p.customer_id %}<span class="badge text-bg-success">Бүртгэлтэй хэрэглэгч</span>{% else %}<span class="badge text-bg-secondary">Гадаад захиалга</span>{% endif %}</td><td>{{ p.company.name }}</td><td>{{ p.description }} · {{ p.weight_kg }} кг</td><td>{{ p.shipping_price }} ₮</td><td><form method="post" action="{% url 'admin_package_status' p.pk %}" class="d-grid gap-2">{% csrf_token %}<select class="form-select form-select-sm" name="status">{% for value,label in status_choices %}<option value="{{ value }}" {% if p.status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select><input class="form-control form-control-sm" name="location" value="{{ p.current_location }}" placeholder="Байршил"><input class="form-control form-control-sm" name="note" placeholder="Тайлбар"><button class="btn btn-sm btn-outline-primary">Төлөв хадгалах</button></form></td></tr>
+{% empty %}<tr><td colspan="5"><div class="empty-state">Ачаа олдсонгүй.</div></td></tr>{% endfor %}
+</tbody></table></div></section>
+{% endblock %}

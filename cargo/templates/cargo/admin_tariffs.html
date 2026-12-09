@@ -1,0 +1,9 @@
+{% extends 'cargo/admin_layout.html' %}
+{% block title %}Тариф удирдах · CargoHub{% endblock %}
+{% block content %}
+<header class="page-heading"><div><div class="section-kicker">АДМИН · ҮНЭ ТАРИФ</div><h1 class="h2 fw-bold">Тарифууд</h1><p class="text-secondary mb-0">Бүх компанийн тарифыг харах, үүсгэх, засах.</p></div></header>
+<section class="card section-card mb-4"><h2 class="h5 fw-bold">Шинэ тариф</h2><form method="post">{% csrf_token %}{% for field in form %}<div class="mb-3"><label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}</div>{% endfor %}{% for error in form.non_field_errors %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}<button class="btn btn-primary">Тариф үүсгэх</button></form></section>
+<section class="card section-card"><div class="table-responsive"><table class="table align-middle mb-0"><thead><tr><th>Компани</th><th>Тариф</th><th>Арга</th><th>Үнэ / кг</th><th>Төлөв</th><th></th></tr></thead><tbody>
+{% for tariff in tariffs %}<tr><td>{{ tariff.company.name }}</td><td>{{ tariff.name }}</td><td>{{ tariff.method }}</td><td>{{ tariff.price_per_kg }} ₮</td><td>{% if tariff.is_active %}Идэвхтэй{% else %}Идэвхгүй{% endif %}</td><td><a class="btn btn-sm btn-outline-primary" href="{% url 'admin_tariff_update' tariff.pk %}">Засах</a></td></tr>{% empty %}<tr><td colspan="6"><div class="empty-state">Тариф бүртгэгдээгүй.</div></td></tr>{% endfor %}
+</tbody></table></div></section>
+{% endblock %}

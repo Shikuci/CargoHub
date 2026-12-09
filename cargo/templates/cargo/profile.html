@@ -1,0 +1,75 @@
+{% extends 'cargo/layout.html' %}
+{% block title %}{% if user.role == 'company' %}Компанийн профайл{% else %}Миний профайл{% endif %} · CargoHub{% endblock %}
+{% block content %}
+<header class="profile-page-heading">
+  <div>
+    <div class="section-kicker">АККАУНТЫН МЭДЭЭЛЭЛ</div>
+    <h1>{% if user.role == 'company' %}Компанийн профайл{% else %}Миний профайл{% endif %}</h1>
+    {% if edit_mode %}<p>Профайлынхаа мэдээллийг шинэчлээд хадгална уу.</p>{% else %}<p>Таны CargoHub дээрх бүртгэлийн мэдээлэл.</p>{% endif %}
+  </div>
+</header>
+
+{% if phone_conflict %}
+  <div class="alert alert-warning profile-phone-warning" role="alert">Энэ утасны дугаар өөр бүртгэлд мөн ашиглагдаж байна. Профайлаа засаж, давхардсан дугаараа солино уу. Давхардсан дугаараар нэвтрэх боломжгүй.</div>
+{% endif %}
+
+{% if edit_mode %}
+  <section class="profile-edit-card">
+    <div class="profile-edit-heading">
+      <div>
+        <div class="section-kicker">ТОХИРГОО</div>
+        <h2>Профайл засах</h2>
+      </div>
+      <a class="btn btn-outline-primary" href="{% url 'profile' %}">Буцах</a>
+    </div>
+    <form method="post" enctype="multipart/form-data">
+      {% csrf_token %}
+      {% for field in user_form %}
+        <div class="mb-3">
+          <label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {% for error in field.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+        </div>
+      {% endfor %}
+      {% if profile_form %}
+        {% for field in profile_form %}
+          <div class="mb-3">
+            <label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+            {% for error in field.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+          </div>
+        {% endfor %}
+      {% endif %}
+      <button class="btn btn-primary" type="submit">Өөрчлөлт хадгалах</button>
+    </form>
+  </section>
+{% else %}
+  <section class="profile-overview-card">
+    <div class="profile-overview-head">
+      {% include 'cargo/user_avatar.html' with avatar_user=user avatar_class='profile-avatar profile-avatar-large' %}
+      <div class="profile-overview-identity">
+        <div class="profile-role-tag">{% if user.role == 'company' %}КАРГО КОМПАНИ{% elif user.role == 'customer' %}ХЭРЭГЛЭГЧ{% else %}АДМИН{% endif %}</div>
+        <h2>{{ user.get_full_name|default:user.email }}</h2>
+        <p>{{ user.email }}</p>
+      </div>
+      {% if user.role == 'company' %}<span class="status-pill profile-approval">{% if profile_object.is_approved and profile_object.is_active %}Баталгаажсан{% elif not profile_object.is_active %}Түр зогсоосон{% else %}Шалгаж байна{% endif %}</span>{% endif %}
+    </div>
+    <div class="profile-details-grid">
+      <div class="profile-detail"><span>Нэр</span><strong>{{ user.first_name|default:'—' }}</strong></div>
+      <div class="profile-detail"><span>Овог</span><strong>{{ user.last_name|default:'—' }}</strong></div>
+      <div class="profile-detail"><span>Имэйл</span><strong>{{ user.email }}</strong></div>
+      {% if user.role == 'customer' %}
+        <div class="profile-detail"><span>Утас</span><strong>{{ profile_object.phone|default:'Оруулаагүй' }}</strong></div>
+      {% elif user.role == 'company' %}
+        <div class="profile-detail"><span>Компанийн нэр</span><strong>{{ profile_object.name }}</strong></div>
+        <div class="profile-detail"><span>Утас</span><strong>{{ profile_object.phone }}</strong></div>
+        <div class="profile-detail"><span>Улсын бүртгэлийн дугаар</span><strong>{{ profile_object.registration_number }}</strong></div>
+        <div class="profile-detail"><span>Оффисын хаяг</span><strong>{{ profile_object.address|default:'Оруулаагүй' }}</strong></div>
+        <div class="profile-detail profile-detail-wide"><span>Гадаад агуулахын хаяг</span><strong>{{ profile_object.warehouse_address|default:'Оруулаагүй'|linebreaksbr }}</strong></div>
+      {% endif %}
+    </div>
+    <div class="profile-overview-actions"><a class="btn btn-primary" href="{% url 'profile' %}?edit=1">Профайл засах <span aria-hidden="true">→</span></a></div>
+  </section>
+{% endif %}
+{% endblock %}

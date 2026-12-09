@@ -1,0 +1,11 @@
+<div class="{{ logo_class|default:'company-logo' }}">
+  {% if company.profile_image %}
+    <img src="{{ company.profile_image.url }}" alt="{{ company.name }} лого">
+  {% else %}
+    <svg class="company-logo-placeholder" viewBox="0 0 40 40" aria-hidden="true" focusable="false">
+      <path d="m20 4 14 7.5v17L20 36 6 28.5v-17L20 4Z"></path>
+      <path d="m6.5 11.7 13.5 7.5 13.5-7.5M20 19.2V35"></path>
+      <path d="m13 8 14 7.5"></path>
+    </svg>
+  {% endif %}
+</div>

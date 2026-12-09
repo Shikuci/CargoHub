@@ -1,12 +1,34 @@
 """Web views grouped by user journey and role."""
 
-from .accounts import EmailLoginView, home, signup, company_signup, verify_email, resend_code
-from .admin import dashboard_admin, company_approval
+from .accounts import EmailLoginView, home, signup, company_signup, verify_email, resend_code, profile
+from .admin import (
+    admin_activity,
+    admin_companies,
+    admin_packages,
+    admin_package_status,
+    admin_payments,
+    admin_payment_update,
+    admin_tariffs,
+    admin_tariff_update,
+    admin_user_status,
+    admin_users,
+    company_approval,
+    dashboard_admin,
+)
 from .company import (dashboard_company, package_create, package_edit, package_status, company_packages,
                       tariff_list, tariff_update, company_customers, payment_update)
 from .customer import dashboard_customer, join_company
+from .directory import company_directory, company_public_profile, review_company
 from .tracking import tracking
-from .messaging import conversations, conversation_detail, conversation_start
+from .messaging import (
+    conversations,
+    conversation_detail,
+    conversation_start,
+    chat_widget_list,
+    chat_widget_start,
+    chat_widget_thread,
+    chat_widget_send,
+)
 from .notifications import notification_list
 
 

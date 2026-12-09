@@ -1,0 +1,9 @@
+{% extends 'cargo/admin_layout.html' %}
+{% block title %}Системийн бүртгэл · CargoHub{% endblock %}
+{% block content %}
+<header class="page-heading"><div><div class="section-kicker">АДМИН · АУДИТ</div><h1 class="h2 fw-bold">Системийн үйл ажиллагаа</h1><p class="text-secondary mb-0">Бүртгэгдсэн өөрчлөлтийн түүх.</p></div></header>
+<div class="row g-3 my-3"><div class="col-md-6"><div class="stat-card"><small>Мессеж</small><strong>{{ message_count }}</strong></div></div><div class="col-md-6"><div class="stat-card"><small>Мэдэгдэл</small><strong>{{ notification_count }}</strong></div></div></div>
+<section class="card section-card"><div class="table-responsive"><table class="table align-middle mb-0"><thead><tr><th>Үйлдэл</th><th>Хэрэглэгч</th><th>Объект</th><th>Дэлгэрэнгүй</th><th>Огноо</th></tr></thead><tbody>
+{% for item in activity %}<tr><td>{{ item.action }}</td><td>{{ item.actor|default:'Систем' }}</td><td>{{ item.object_type }} · {{ item.object_id }}</td><td class="small">{{ item.details }}</td><td>{{ item.created_at|date:'Y-m-d H:i' }}</td></tr>{% empty %}<tr><td colspan="5"><div class="empty-state">Үйл ажиллагааны бүртгэл алга.</div></td></tr>{% endfor %}
+</tbody></table></div></section>
+{% endblock %}

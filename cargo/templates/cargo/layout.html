@@ -5,9 +5,9 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}CargoHub{% endblock %}</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-  <link rel="stylesheet" href="{% static 'cargo/style.css' %}?v=3">
+  <link rel="stylesheet" href="{% static 'cargo/style.css' %}?v=6">
 </head>
-<body>
+<body class="{% block body_class %}{% endblock %}">
 <nav class="navbar navbar-expand-lg navbar-dark app-nav">
   <div class="container">
     <a class="navbar-brand fw-bold" href="{% if user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'home' %}{% endif %}"><span class="brand-mark" aria-hidden="true">CH</span>CargoHub</a>
@@ -16,17 +16,24 @@
       <div class="navbar-nav ms-auto align-items-lg-center gap-lg-2">
         {% if user.is_authenticated %}
           {% if user.role == 'customer' %}
-            <a class="nav-link" href="{% url 'dashboard' %}">Миний ачаа</a><a class="nav-link" href="{% url 'tracking' %}">Ачаа хянах</a><a class="nav-link" href="{% url 'conversations' %}">Мессеж</a><a class="nav-link" href="{% url 'notifications' %}">Мэдэгдэл{% if unread_notifications %} <span class="badge text-bg-danger">{{ unread_notifications }}</span>{% endif %}</a>
+            <a class="nav-link" href="{% url 'dashboard' %}">Миний ачаа</a><a class="nav-link" href="{% url 'company_directory' %}">Карго компаниуд</a><a class="nav-link" href="{% url 'tracking' %}">Ачаа хянах</a><a class="nav-link" href="{% url 'conversations' %}">Мессеж</a><a class="nav-link" href="{% url 'notifications' %}">Мэдэгдэл{% if unread_notifications %} <span class="badge text-bg-danger">{{ unread_notifications }}</span>{% endif %}</a>
           {% elif user.role == 'company' %}
             <a class="nav-link" href="{% url 'dashboard' %}">Хянах самбар</a>{% if user.company_profile.is_approved and user.company_profile.is_active %}<a class="nav-link" href="{% url 'company_packages' %}">Ачаанууд</a><a class="nav-link" href="{% url 'company_customers' %}">Хэрэглэгчид</a><a class="nav-link" href="{% url 'tariffs' %}">Тариф</a><a class="nav-link" href="{% url 'conversations' %}">Мессеж</a>{% endif %}<a class="nav-link" href="{% url 'notifications' %}">Мэдэгдэл{% if unread_notifications %} <span class="badge text-bg-danger">{{ unread_notifications }}</span>{% endif %}</a>
           {% else %}
-            <a class="nav-link" href="{% url 'dashboard' %}">Удирдлагын самбар</a><a class="nav-link" href="{% url 'notifications' %}">Мэдэгдэл{% if unread_notifications %} <span class="badge text-bg-danger">{{ unread_notifications }}</span>{% endif %}</a><a class="nav-link" href="/admin/">Өгөгдөл удирдах</a>
+            <a class="nav-link" href="{% url 'dashboard' %}">Админ самбар</a><a class="nav-link" href="{% url 'admin_companies' %}">Компани</a><a class="nav-link" href="{% url 'admin_users' %}">Хэрэглэгч</a><a class="nav-link" href="{% url 'admin_packages' %}">Ачаа</a><a class="nav-link" href="{% url 'admin_tariffs' %}">Тариф</a><a class="nav-link" href="{% url 'admin_payments' %}">Төлбөр</a><a class="nav-link" href="{% url 'admin_activity' %}">Үйл ажиллагаа</a>
           {% endif %}
-          <span class="nav-link small text-white-50">{{ user.email }}</span>
+          <a class="profile-nav-link" href="{% url 'profile' %}" title="Профайл" aria-label="Профайл харах">{% include 'cargo/user_avatar.html' with avatar_user=user avatar_class='profile-avatar profile-avatar-nav' %}</a>
           <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="btn btn-sm btn-outline-light">Гарах</button></form>
         {% else %}
-          <a class="nav-link" href="{% url 'tracking' %}">Ачаа хянах</a><a class="nav-link" href="#companies">Карго компаниуд</a>
-          <a class="btn btn-sm btn-outline-light" href="{% url 'login' %}">Нэвтрэх</a><a class="btn btn-sm btn-light" href="{% url 'signup' %}">Бүртгүүлэх</a>
+          <a class="nav-link" href="{% url 'tracking' %}">Ачаа хянах</a><a class="nav-link" href="{% url 'company_directory' %}">Карго компаниуд</a>
+          <a class="btn btn-sm btn-outline-light" href="{% url 'login' %}">Нэвтрэх</a>
+          <div class="dropdown">
+            <button class="btn btn-sm btn-light dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">Бүртгүүлэх</button>
+            <ul class="dropdown-menu dropdown-menu-end">
+              <li><a class="dropdown-item" href="{% url 'signup' %}">Хэрэглэгчээр бүртгүүлэх</a></li>
+              <li><a class="dropdown-item" href="{% url 'company_signup' %}">Карго компаниар бүртгүүлэх</a></li>
+            </ul>
+          </div>
         {% endif %}
       </div>
     </div>
@@ -36,6 +43,66 @@
   {% for message in messages %}<div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="alert">{{ message }}<button class="btn-close" data-bs-dismiss="alert"></button></div>{% endfor %}
   {% block content %}{% endblock %}
 </main>
+{% if user.is_authenticated and user.role == 'customer' or user.is_authenticated and user.role == 'company' and user.company_profile.is_approved and user.company_profile.is_active %}
+<div class="messenger-widget" id="messengerWidget"
+     data-list-url="{% url 'chat_widget_list' %}"
+     data-start-url="{% url 'chat_widget_start' %}"
+     data-thread-url="{% url 'chat_widget_thread' 0 %}"
+     data-send-url="{% url 'chat_widget_send' 0 %}"
+     data-directory-url="{% url 'company_directory' %}">
+  <button class="messenger-launcher" id="messengerToggle" type="button" aria-expanded="false" aria-controls="messengerPanel">
+    <span class="messenger-launcher-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" focusable="false"><path d="M5.2 18.2 3.8 21l4.2-1.3c1.2.6 2.6.9 4 .9 5 0 9-3.7 9-8.3S17 4 12 4s-9 3.7-9 8.3c0 2.3.8 4.4 2.2 5.9Z"/><path d="M7.8 12h8.4M7.8 15.2h5.6"/></svg>
+    </span>
+    <span>Мессеж</span>
+    <span class="messenger-unread" id="messengerUnread" hidden></span>
+  </button>
+  <section class="messenger-panel" id="messengerPanel" aria-label="CargoHub мессеж" hidden>
+    <header class="messenger-panel-header">
+      <button class="messenger-icon-button" id="messengerBack" type="button" aria-label="Чатууд руу буцах" hidden>←</button>
+      <div class="messenger-header-mark" id="messengerHeaderMark" aria-hidden="true">CH</div>
+      <div class="messenger-header-copy">
+        <strong id="messengerHeaderTitle">Мессеж</strong>
+        <span id="messengerHeaderSubtitle">Карго компаниудтай холбогдох</span>
+      </div>
+      <button class="messenger-icon-button messenger-close" id="messengerClose" type="button" aria-label="Чат хаах">×</button>
+    </header>
+    <div class="messenger-list-view" id="messengerListView">
+      <div class="messenger-new-chat" id="messengerNewChat" hidden>
+        <div class="messenger-new-chat-title"><span class="messenger-new-icon" aria-hidden="true">＋</span><div><strong>Шинэ чат</strong><small>Холбогдсон каргогоо сонгоно уу.</small></div></div>
+        <div class="messenger-new-chat-controls">
+          <select id="messengerCompanySelect" class="form-select" aria-label="Карго компани сонгох">
+            <option value="">Карго компани сонгох</option>
+          </select>
+          <button class="btn btn-primary" id="messengerStartChat" type="button" disabled>Нээх</button>
+        </div>
+        <a class="messenger-browse-link" id="messengerBrowseLink" href="{% url 'company_directory' %}" hidden>Эхлээд карго компанитай холбогдох <span aria-hidden="true">→</span></a>
+      </div>
+      <div class="messenger-section-label">СҮҮЛИЙН ХАРИЛЦАН ЯРИА</div>
+      <div class="messenger-conversation-list" id="messengerConversationList" aria-live="polite">
+        <div class="messenger-loading">Чатуудыг ачаалж байна…</div>
+      </div>
+      <div class="messenger-error" id="messengerListError" role="status" hidden></div>
+      <a class="messenger-all-link" href="{% url 'conversations' %}">Бүх мессежийг харах <span aria-hidden="true">→</span></a>
+    </div>
+    <div class="messenger-thread-view" id="messengerThreadView" hidden>
+      <div class="messenger-thread-messages" id="messengerThreadMessages" aria-live="polite">
+        <div class="messenger-loading">Харилцан яриаг нээж байна…</div>
+      </div>
+      <div class="messenger-thread-error" id="messengerThreadError" role="status" hidden></div>
+      <form class="messenger-composer" id="messengerMessageForm">
+        {% csrf_token %}
+        <label class="visually-hidden" for="messengerMessageBody">Зурвас</label>
+        <textarea id="messengerMessageBody" name="body" rows="1" maxlength="3000" placeholder="Зурвас бичих…" required></textarea>
+        <button class="messenger-send-button" type="submit" aria-label="Зурвас илгээх">
+          <svg viewBox="0 0 24 24" focusable="false"><path d="m4 4 17 8-17 8 3-8-3-8Zm3 8h14"/></svg>
+        </button>
+      </form>
+    </div>
+  </section>
+</div>
+{% endif %}
 <footer class="container py-4 text-secondary small border-top mt-5">CargoHub · Карго үйлчилгээг нэг дороос</footer>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+{% if user.is_authenticated and user.role == 'customer' or user.is_authenticated and user.role == 'company' and user.company_profile.is_approved and user.company_profile.is_active %}<script src="{% static 'cargo/chat-widget.js' %}?v=1" defer></script>{% endif %}
 </body></html>

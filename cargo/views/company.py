@@ -9,7 +9,17 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from cargo.forms import PackageForm, TariffForm
-from cargo.models import AuditLog, CargoCompany, CargoPackage, Customer, Notification, ShipmentPayment, Tariff, User
+from cargo.models import (
+    AuditLog,
+    CargoCompany,
+    CargoPackage,
+    CompanyCustomer,
+    Customer,
+    Notification,
+    ShipmentPayment,
+    Tariff,
+    User,
+)
 from cargo.services.packages import change_package_status
 
 
@@ -48,16 +58,26 @@ def package_create(request):
     if not company.is_active or not company.is_approved:
         messages.error(request, "Компани тань идэвхжээгүй байна.")
         return redirect("dashboard")
-    form = PackageForm(request.POST or None, company=company)
+    form = PackageForm(request.POST or None, request.FILES or None, company=company)
     if request.method == "POST" and form.is_valid():
         with transaction.atomic():
             package = form.save(commit=False)
             package.company = company
+            package.customer = form.matched_customer
+            if package.customer:
+                CompanyCustomer.objects.get_or_create(company=company, customer=package.customer)
             package.save()
             ShipmentPayment.objects.create(package=package, amount=package.shipping_price)
-            Notification.objects.create(user=package.customer.user, text=f"Танд {company.name}-д шинэ ачаа бүртгэгдлээ: {package.tracking_number}")
+            if package.customer:
+                Notification.objects.create(
+                    user=package.customer.user,
+                    text=f"Танд {company.name}-д шинэ ачаа бүртгэгдлээ: {package.tracking_number}",
+                )
             AuditLog.objects.create(actor=request.user, action="package.created", object_type="CargoPackage", object_id=str(package.pk))
-        messages.success(request, f"Ачаа бүртгэгдлээ. Tracking дугаар: {package.tracking_number}")
+        if package.customer:
+            messages.success(request, f"Ачаа хэрэглэгчтэй холбогдлоо. Tracking дугаар: {package.tracking_number}")
+        else:
+            messages.success(request, f"Хэрэглэгчийн account олдсонгүй; гадаад захиалга хадгалагдлаа. Tracking дугаар: {package.tracking_number}")
         return redirect("company_packages")
     return render(request, "cargo/form_page.html", {"form": form, "title": "Шинэ ачаа бүртгэх", "submit_label": "Ачаа бүртгэх"})
 
@@ -75,20 +95,30 @@ def package_edit(request, package_id):
     if payment and payment.state != ShipmentPayment.State.PENDING:
         messages.error(request, "Төлбөр баталгаажсан ачааны үнийг өөрчлөх боломжгүй.")
         return redirect("company_packages")
-    form = PackageForm(request.POST or None, instance=package, company=company)
+    form = PackageForm(request.POST or None, request.FILES or None, instance=package, company=company)
     if request.method == "POST" and form.is_valid():
-        updated = form.save(commit=False)
-        updated.tariff_name_snapshot = updated.tariff.name
-        updated.tariff_price_snapshot = updated.tariff.price_per_kg
-        updated.shipping_price = (updated.weight_kg * updated.tariff_price_snapshot).quantize(Decimal("0.01"))
-        updated.save()
-        if payment:
-            payment.amount = updated.shipping_price
-            payment.save(update_fields=["amount"])
-        AuditLog.objects.create(
-            actor=request.user, action="package.edited", object_type="CargoPackage",
-            object_id=str(package.pk), details={"tracking_number": package.tracking_number},
-        )
+        with transaction.atomic():
+            previous_customer_id = package.customer_id
+            updated = form.save(commit=False)
+            updated.customer = form.matched_customer
+            if updated.customer:
+                CompanyCustomer.objects.get_or_create(company=company, customer=updated.customer)
+            updated.tariff_name_snapshot = updated.tariff.name
+            updated.tariff_price_snapshot = updated.tariff.price_per_kg
+            updated.shipping_price = (updated.weight_kg * updated.tariff_price_snapshot).quantize(Decimal("0.01"))
+            updated.save()
+            if payment:
+                payment.amount = updated.shipping_price
+                payment.save(update_fields=["amount"])
+            if updated.customer and updated.customer_id != previous_customer_id:
+                Notification.objects.create(
+                    user=updated.customer.user,
+                    text=f"Танд {company.name}-д ачаа холбогдлоо: {updated.tracking_number}",
+                )
+            AuditLog.objects.create(
+                actor=request.user, action="package.edited", object_type="CargoPackage",
+                object_id=str(package.pk), details={"tracking_number": package.tracking_number},
+            )
         messages.success(request, "Ачааны мэдээлэл хадгалагдлаа.")
         return redirect("company_packages")
     return render(request, "cargo/form_page.html", {"form": form, "title": "Ачааны мэдээлэл засах", "submit_label": "Өөрчлөлт хадгалах"})

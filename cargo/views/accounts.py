@@ -2,28 +2,50 @@ from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.views import LoginView
 from django.db import IntegrityError, transaction
+from django.db.models import Avg, Count
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
 
-from cargo.forms import CompanySignupForm, EmailCodeForm, EmailResendForm, SignupForm
-from cargo.models import CargoCompany, Customer, User
+from cargo.forms import (
+    CompanyProfileForm,
+    CompanySignupForm,
+    CustomerProfileForm,
+    EmailOrPhoneAuthenticationForm,
+    EmailCodeForm,
+    EmailResendForm,
+    SignupForm,
+    UserProfileForm,
+)
+from cargo.models import CargoCompany, CargoPackage, Customer, User, phone_is_in_use
 from cargo.services.accounts import issue_email_code, verify_email_code
 
 
 def home(request):
     if request.user.is_authenticated:
         return redirect("dashboard")
-    companies = CargoCompany.objects.filter(is_active=True, is_approved=True).order_by("name")
-    return render(request, "cargo/home.html", {"companies": companies})
+    companies = (
+        CargoCompany.objects.filter(is_active=True, is_approved=True)
+        .annotate(average_rating=Avg("reviews__rating"), review_count=Count("reviews"))
+        .order_by("-review_count", "-average_rating", "name")
+    )
+    return render(request, "cargo/home.html", {
+        "companies": companies[:8],
+        "metrics": {
+            "customer_count": Customer.objects.filter(user__is_active=True).count(),
+            "company_count": CargoCompany.objects.filter(is_active=True, is_approved=True).count(),
+            "delivered_count": CargoPackage.objects.filter(status=CargoPackage.Status.DELIVERED).count(),
+        },
+    })
 
 
 class EmailLoginView(LoginView):
     template_name = "cargo/login.html"
+    authentication_form = EmailOrPhoneAuthenticationForm
     redirect_authenticated_user = True
 
 
 def _register(request, form_class, *, role):
-    form = form_class(request.POST or None)
+    form = form_class(request.POST or None, request.FILES or None)
     if request.method == "POST" and form.is_valid():
         try:
             with transaction.atomic():
@@ -33,16 +55,11 @@ def _register(request, form_class, *, role):
                 user.email_verified = False
                 user.save()
                 if role == User.Role.CUSTOMER:
-                    customer = Customer.objects.create(user=user, phone=form.cleaned_data.get("phone", ""))
-                    company_ids = [
-                        int(key.split("_", 1)[1])
-                        for key, value in request.POST.items()
-                        if key.startswith("company_")
-                        and value == "on"
-                        and key.split("_", 1)[1].isdigit()
-                    ]
-                    if company_ids:
-                        customer.companies.add(*CargoCompany.objects.filter(pk__in=company_ids, is_active=True, is_approved=True))
+                    Customer.objects.create(
+                        user=user,
+                        phone=form.cleaned_data.get("phone", ""),
+                        profile_image=form.cleaned_data.get("profile_image"),
+                    )
                 else:
                     CargoCompany.objects.create(
                         owner=user,
@@ -50,10 +67,12 @@ def _register(request, form_class, *, role):
                         registration_number=form.cleaned_data["registration_number"].strip(),
                         phone=form.cleaned_data["phone"].strip(),
                         address=form.cleaned_data["address"].strip(),
+                        warehouse_address=form.cleaned_data["warehouse_address"].strip(),
+                        profile_image=form.cleaned_data.get("profile_image"),
                     )
                 dev_code = issue_email_code(user)
         except IntegrityError:
-            form.add_error(None, "Энэ имэйл эсвэл бүртгэлийн дугаар өмнө нь бүртгэгдсэн байна.")
+            form.add_error(None, "Имэйл, утас эсвэл улсын бүртгэлийн дугаар давхардаж байна.")
         else:
             request.session["pending_verification_email"] = user.email
             if dev_code:
@@ -63,8 +82,6 @@ def _register(request, form_class, *, role):
             messages.info(request, "Имэйл баталгаажуулах код илгээлээ. 10 минутын дотор оруулна уу.")
             return redirect("verify_email")
     context = {"form": form, "title": "Хэрэглэгчээр бүртгүүлэх" if role == User.Role.CUSTOMER else "Карго компани бүртгүүлэх"}
-    if role == User.Role.CUSTOMER:
-        context["companies"] = CargoCompany.objects.filter(is_active=True, is_approved=True).order_by("name")
     return render(request, "cargo/form_page.html", context)
 
 
@@ -114,3 +131,54 @@ def resend_code(request):
         messages.info(request, "Хэрэв баталгаажаагүй бүртгэл байвал шинэ код илгээлээ.")
         return redirect("verify_email")
     return render(request, "cargo/form_page.html", {"form": form, "title": "Шинэ код авах", "submit_label": "Код илгээх"})
+
+
+@require_http_methods(["GET", "POST"])
+def profile(request):
+    if not request.user.is_authenticated:
+        return redirect("login")
+
+    edit_mode = request.method == "POST" or request.GET.get("edit") == "1"
+    user_form = UserProfileForm(request.POST or None, instance=request.user)
+    if request.user.role == User.Role.CUSTOMER:
+        profile_object = get_object_or_404(Customer, user=request.user)
+        profile_form = CustomerProfileForm(request.POST or None, request.FILES or None, instance=profile_object)
+    elif request.user.role == User.Role.COMPANY:
+        profile_object = get_object_or_404(CargoCompany, owner=request.user)
+        profile_form = CompanyProfileForm(request.POST or None, request.FILES or None, instance=profile_object)
+    else:
+        profile_object = None
+        profile_form = None
+
+    if request.method == "POST":
+        user_is_valid = user_form.is_valid()
+        profile_is_valid = profile_form is None or profile_form.is_valid()
+        forms_valid = user_is_valid and profile_is_valid
+        if forms_valid:
+            try:
+                with transaction.atomic():
+                    user_form.save()
+                    if profile_form is not None:
+                        profile_form.save()
+            except IntegrityError:
+                if profile_form is not None and "phone" in profile_form.fields:
+                    profile_form.add_error("phone", "Энэ утасны дугаар өөр бүртгэлд ашиглагдсан байна.")
+                else:
+                    user_form.add_error(None, "Профайлын мэдээллийг хадгалахад давхардал илэрлээ.")
+            else:
+                messages.success(request, "Профайлын мэдээлэл хадгалагдлаа.")
+                return redirect("profile")
+
+    phone_conflict = bool(
+        profile_object
+        and getattr(profile_object, "phone", "")
+        and phone_is_in_use(profile_object.phone, excluding_user_id=request.user.pk)
+    )
+
+    return render(request, "cargo/profile.html", {
+        "user_form": user_form,
+        "profile_form": profile_form,
+        "profile_object": profile_object,
+        "edit_mode": edit_mode,
+        "phone_conflict": phone_conflict,
+    })

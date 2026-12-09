@@ -1,0 +1,9 @@
+<span class="{{ avatar_class|default:'profile-avatar' }}">
+  {% if avatar_user.role == 'customer' and avatar_user.customer_profile.profile_image %}
+    <img src="{{ avatar_user.customer_profile.profile_image.url }}" alt="Профайл зураг">
+  {% elif avatar_user.role == 'company' and avatar_user.company_profile.profile_image %}
+    <img src="{{ avatar_user.company_profile.profile_image.url }}" alt="Компанийн зураг">
+  {% else %}
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="3.2"></circle><path d="M5.5 20c.6-3.3 2.8-5 6.5-5s5.9 1.7 6.5 5"></path></svg>
+  {% endif %}
+</span>

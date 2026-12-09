@@ -12,7 +12,11 @@ def change_package_status(*, package, status, location, note, actor):
     package.save(update_fields=["status", "current_location", "updated_at"])
     if status != old_status or location or note:
         CargoStatusHistory.objects.create(package=package, status=status, location=location, note=note)
-    Notification.objects.create(user=package.customer.user, text=f"{package.tracking_number} ачааны төлөв шинэчлэгдлээ.")
+    if package.customer_id:
+        Notification.objects.create(
+            user=package.customer.user,
+            text=f"{package.tracking_number} ачааны төлөв шинэчлэгдлээ.",
+        )
     AuditLog.objects.create(
         actor=actor, action="package.status_updated", object_type="CargoPackage",
         object_id=str(package.pk), details={"from": old_status, "to": status, "location": location},

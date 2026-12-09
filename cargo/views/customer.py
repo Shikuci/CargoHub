@@ -1,5 +1,6 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db.models import Avg, Count
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
@@ -17,7 +18,10 @@ def dashboard_customer(request):
         "packages": packages,
         "total_packages": packages.count(),
         "unpaid_count": ShipmentPayment.objects.filter(package__customer=customer, state=ShipmentPayment.State.PENDING).count(),
-        "available_companies": CargoCompany.objects.filter(is_active=True, is_approved=True).exclude(customers=customer).order_by("name"),
+        "available_companies": CargoCompany.objects.filter(is_active=True, is_approved=True)
+            .annotate(average_rating=Avg("reviews__rating"), review_count=Count("reviews"))
+            .exclude(customers=customer)
+            .order_by("-review_count", "-average_rating", "name"),
     }
     return render(request, "cargo/dashboard_customer.html", context)
 

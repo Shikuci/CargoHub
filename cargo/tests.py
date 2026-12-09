@@ -12,6 +12,8 @@ from .models import (
     CargoPackage,
     CompanyCustomer,
     Customer,
+    Notification,
+    ShipmentPayment,
     Tariff,
     User,
 )
@@ -183,6 +185,79 @@ class CargoWorkflowTests(TestCase):
         self.assertTrue(user.email_verified)
         self.assertTrue(user.is_active)
         self.assertFalse(company.is_approved)
+
+    def test_customer_can_update_own_profile(self):
+        self.client.force_login(self.customer_user)
+        response = self.client.post(reverse("profile"), {
+            "first_name": "Шинэ",
+            "last_name": "Нэр",
+            "phone": "+976 9911-2233",
+        })
+        self.assertRedirects(response, reverse("profile"))
+        self.customer_user.refresh_from_db()
+        self.customer.refresh_from_db()
+        self.assertEqual(self.customer_user.first_name, "Шинэ")
+        self.assertEqual(self.customer.phone, "+976 9911-2233")
+        self.assertEqual(self.customer.normalized_phone, "97699112233")
+
+    def test_company_can_register_an_external_recipient_without_account(self):
+        self.client.force_login(self.company_user)
+        response = self.client.post(reverse("package_create"), {
+            "recipient_name": "External recipient",
+            "recipient_email": "",
+            "recipient_phone": "88112233",
+            "tariff": self.tariff.pk,
+            "description": "External order",
+            "quantity": 1,
+            "weight_kg": "2.00",
+            "dimensions": "",
+            "estimated_delivery": "",
+        })
+        self.assertRedirects(response, reverse("company_packages"))
+        package = CargoPackage.objects.get(description="External order")
+        self.assertIsNone(package.customer)
+        self.assertEqual(package.recipient_name, "External recipient")
+        self.assertTrue(ShipmentPayment.objects.filter(package=package).exists())
+        self.assertEqual(Notification.objects.count(), 0)
+
+    def test_company_package_form_links_a_recipient_by_email(self):
+        self.client.force_login(self.company_user)
+        response = self.client.post(reverse("package_create"), {
+            "recipient_name": "Existing customer",
+            "recipient_email": self.customer_user.email,
+            "recipient_phone": "",
+            "tariff": self.tariff.pk,
+            "description": "Matched order",
+            "quantity": 1,
+            "weight_kg": "1.00",
+            "dimensions": "",
+            "estimated_delivery": "",
+        })
+        self.assertRedirects(response, reverse("company_packages"))
+        package = CargoPackage.objects.get(description="Matched order")
+        self.assertEqual(package.customer, self.customer)
+        self.assertEqual(Notification.objects.filter(user=self.customer_user).count(), 1)
+
+    def test_custom_admin_pages_render_and_are_not_open_to_customers(self):
+        admin = User.objects.create_superuser("admin@example.com", "Safe-pass-123!")
+        self.client.force_login(admin)
+        pages = (
+            "admin_companies",
+            "admin_users",
+            "admin_packages",
+            "admin_tariffs",
+            "admin_payments",
+            "admin_activity",
+        )
+        for page in pages:
+            with self.subTest(page=page):
+                response = self.client.get(reverse(page))
+                self.assertEqual(response.status_code, 200)
+        response = self.client.get(reverse("admin_tariff_update", args=[self.tariff.pk]))
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "cargo/admin_layout.html")
+        self.client.force_login(self.customer_user)
+        self.assertEqual(self.client.get(reverse("admin_companies")).status_code, 403)
 
     @override_settings(DEBUG=True, EMAIL_BACKEND="django.core.mail.backends.console.EmailBackend")
     def test_local_console_mode_shows_signup_code_on_verification_page(self):

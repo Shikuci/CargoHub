@@ -10,7 +10,9 @@ def tracking(request):
         packages = CargoPackage.objects.select_related("company", "customer__user", "tariff").prefetch_related("history")
         package = packages.filter(tracking_number=number).first()
         if package and request.user.is_authenticated:
-            if request.user.role == User.Role.CUSTOMER and package.customer.user_id != request.user.pk:
+            if request.user.role == User.Role.CUSTOMER and (
+                package.customer_id is None or package.customer.user_id != request.user.pk
+            ):
                 package = None
             elif request.user.role == User.Role.COMPANY and package.company.owner_id != request.user.pk:
                 package = None

@@ -1,0 +1,103 @@
+{% extends 'cargo/layout.html' %}
+{% block title %}{{ company.name }} · CargoHub{% endblock %}
+{% block content %}
+<header class="public-company-header">
+  {% include 'cargo/company_logo.html' with company=company logo_class='company-logo company-logo-large' %}
+  <div class="public-company-title">
+    <div class="section-kicker">БАТАЛГААЖСАН КАРГО КОМПАНИ</div>
+    <h1>{{ company.name }}</h1>
+    <div class="company-rating-line public-rating-line">
+      {% if company.review_count %}
+        {% include 'cargo/rating_stars.html' with rating=company.average_rating %}
+        <strong>{{ company.average_rating|floatformat:1 }}</strong><span class="rating-count">{{ company.review_count }} үнэлгээ</span>
+      {% else %}<span class="rating-empty">Одоогоор үнэлгээ алга</span>{% endif %}
+    </div>
+  </div>
+  {% if user.is_authenticated and user.role == 'customer' and not is_member %}
+    <form method="post" action="{% url 'join_company' company.pk %}">
+      {% csrf_token %}
+      <button class="btn btn-primary" type="submit">Энэ компанитай холбогдох <span aria-hidden="true">→</span></button>
+    </form>
+  {% endif %}
+</header>
+
+<div class="row g-4 mt-1">
+  <div class="col-lg-7">
+    <section class="card section-card h-100">
+      <div class="section-kicker">КОМПАНИЙН МЭДЭЭЛЭЛ</div>
+      <div class="company-detail-grid mt-3">
+        <div><div class="detail-label">Утас</div><a href="tel:{{ company.phone }}"><strong>{{ company.phone }}</strong></a></div>
+        <div><div class="detail-label">Улсын бүртгэлийн дугаар</div><strong>{{ company.registration_number }}</strong></div>
+        <div class="company-detail-wide"><div class="detail-label">Оффисын хаяг</div><strong>{{ company.address|default:'Мэдээлэл оруулаагүй'|linebreaksbr }}</strong></div>
+      </div>
+      <div class="company-warehouse mt-4">
+        <div class="section-kicker">ЗАХИАЛГАД ХЭРЭГЛЭХ ХАЯГ</div>
+        <h2>Гадаад агуулах</h2>
+        {% if company.warehouse_address %}
+          <textarea class="form-control" rows="4" readonly aria-label="Гадаад агуулахын хаяг">{{ company.warehouse_address }}</textarea>
+          <p class="small text-secondary mt-2 mb-0">Дэлгүүрийн хүргэлтийн хаягт хуулж ашиглана уу.</p>
+        {% else %}<p class="text-secondary mb-0">Компани агуулахын хаягаа хараахан оруулаагүй байна.</p>{% endif %}
+      </div>
+    </section>
+  </div>
+  <div class="col-lg-5">
+    <section class="card review-compose-card">
+      <div class="section-kicker">ХЭРЭГЛЭГЧИЙН ҮНЭЛГЭЭ</div>
+      <h2>{% if review %}Үнэлгээгээ засах{% else %}Үйлчилгээг үнэлэх{% endif %}</h2>
+      {% if is_member and review_form %}
+        <p class="small text-secondary">Нэг хэрэглэгч нэг компанид нэг үнэлгээ өгнө. Дараа нь засаж болно.</p>
+        <form method="post" action="{% url 'review_company' company.pk %}">
+          {% csrf_token %}
+          <fieldset class="mb-3">
+            <legend class="form-label fw-semibold">{{ review_form.rating.label }}</legend>
+            {{ review_form.rating }}
+            {% for error in review_form.rating.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+          </fieldset>
+          <div class="mb-3">
+            <label class="form-label fw-semibold" for="{{ review_form.body.id_for_label }}">{{ review_form.body.label }}</label>
+            {{ review_form.body }}
+            {% for error in review_form.body.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+          </div>
+          <button class="btn btn-primary" type="submit">Үнэлгээ хадгалах</button>
+        </form>
+      {% elif user.is_authenticated and user.role == 'customer' %}
+        <p class="text-secondary mb-0">Үнэлгээ өгөхийн тулд энэ компанитай эхлээд холбогдоно уу.</p>
+      {% elif user.is_authenticated %}
+        <p class="text-secondary mb-0">Карго компанид зөвхөн хэрэглэгчийн эрхээр үнэлгээ өгнө.</p>
+      {% else %}
+        <p class="text-secondary">Үнэлгээ өгөхийн тулд нэвтэрнэ үү.</p>
+        <a href="{% url 'login' %}?next={{ request.path|urlencode }}" class="btn btn-outline-primary">Нэвтрэх</a>
+      {% endif %}
+    </section>
+  </div>
+</div>
+
+<section class="reviews-section mt-5">
+  <div class="directory-heading">
+    <div>
+      <div class="section-kicker">БОДИТ СЭТГЭГДЭЛ</div>
+      <h2>Хэрэглэгчдийн үнэлгээ</h2>
+    </div>
+    {% if company.review_count %}<div class="reviews-summary">{% include 'cargo/rating_stars.html' with rating=company.average_rating %}<strong>{{ company.average_rating|floatformat:1 }}</strong><span>{{ company.review_count }} үнэлгээ</span></div>{% endif %}
+  </div>
+  <div class="row g-3">
+    {% for item in reviews %}
+      <div class="col-md-6">
+        <article class="review-card">
+          <div class="review-card-head">
+            <div class="review-avatar">
+              {% if item.customer.profile_image %}<img src="{{ item.customer.profile_image.url }}" alt="">
+              {% else %}<span>{{ item.customer.user.first_name|default:'Х'|slice:":1"|upper }}</span>{% endif %}
+            </div>
+            <div><strong>{{ item.customer.user.get_full_name|default:'CargoHub хэрэглэгч' }}</strong><div class="small text-secondary">{{ item.updated_at|date:'Y-m-d' }}</div></div>
+            {% include 'cargo/rating_stars.html' with rating=item.rating %}
+          </div>
+          {% if item.body %}<p class="review-body">{{ item.body|linebreaksbr }}</p>{% else %}<p class="review-body text-secondary">Сэтгэгдэл үлдээгээгүй.</p>{% endif %}
+        </article>
+      </div>
+    {% empty %}
+      <div class="col-12"><div class="empty-state review-empty">Энэ компанид одоогоор үнэлгээ үлдээгээгүй байна.</div></div>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

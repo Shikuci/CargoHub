@@ -1,14 +1,86 @@
 {% extends 'cargo/layout.html' %}
-{% block title %}CargoHub — Ачаагаа нэг дороос хяна{% endblock %}
+{% block title %}CargoHub · Карго үйлчилгээний нэгдсэн платформ{% endblock %}
+{% block body_class %}home-page{% endblock %}
 {% block content %}
-<section class="hero-panel rounded-4 p-4 p-lg-5 mb-5">
-  <div class="row align-items-center g-4"><div class="col-lg-7">
-    <span class="eyebrow">ОЛОН КАРГО · НЭГ ХЯНАЛТ</span><h1 class="display-5 fw-bold mt-3">Ачааны явцаа<br>амархан хянаарай.</h1>
-    <p class="lead text-white-50 mt-3">Өөр өөр карго компаниар ирж буй бүх илгээмжээ нэг бүртгэлээр удирдана.</p>
-    <div class="d-flex gap-2 flex-wrap mt-4"><a class="btn btn-light btn-lg" href="{% url 'signup' %}">Хэрэглэгчээр бүртгүүлэх</a><a class="btn btn-outline-light btn-lg" href="{% url 'company_signup' %}">Компани бүртгүүлэх</a></div>
-  </div><div class="col-lg-5"><div class="search-card"><div class="fw-bold fs-5">Tracking дугаар шалгах</div><p class="text-secondary">Дугаараа оруулаад ачааныхаа явцыг хараарай.</p><form method="get" action="{% url 'tracking' %}" class="input-group"><input class="form-control form-control-lg" name="tracking_number" required placeholder="Жишээ: CH261117A1B2C3D4"><button class="btn btn-primary px-4">Хайх</button></form></div></div></div>
+<section class="home-hero">
+  <div class="home-hero-copy">
+    <div class="hero-kicker"><span class="hero-kicker-mark">CH</span> МОНГОЛЫН КАРГО ПЛАТФОРМ</div>
+    <h1>Карго үйлчилгээг<br><span>нэг дороос.</span></h1>
+    <p>Олон карго компанийн үйлчилгээг харьцуулж, хэрэглэгчдийн үнэлгээг хараад, ачаагаа нэг бүртгэлээр хянана.</p>
+    <div class="hero-actions">
+      <a class="btn btn-light btn-lg" href="{% url 'company_directory' %}">Карго компаниудыг үзэх <span aria-hidden="true">→</span></a>
+      <a class="btn btn-outline-light btn-lg" href="{% url 'tracking' %}">Ачаа хянах</a>
+    </div>
+    <div class="hero-note"><span class="hero-note-dot"></span> Баталгаажсан карго компаниуд · Бодит хэрэглэгчийн үнэлгээ</div>
+  </div>
+  <div class="home-track-card">
+    <div class="track-card-top"><span>ИЛГЭЭМЖИЙН ЯВЦ</span><span class="track-live"><i></i> CARGOHUB</span></div>
+    <div class="track-card-body">
+      <div class="track-card-icon" aria-hidden="true">↗</div>
+      <h2>Ачаагаа хянах</h2>
+      <p>Tracking дугаараа оруулаад сүүлийн төлөвөө хараарай.</p>
+      <form method="get" action="{% url 'tracking' %}" class="track-search-form">
+        <label class="visually-hidden" for="home-tracking-number">Tracking дугаар</label>
+        <input id="home-tracking-number" class="form-control" name="tracking_number" required placeholder="Жишээ: CH261117A1B2C3D4">
+        <button class="btn btn-primary" type="submit" aria-label="Ачаа хайх">→</button>
+      </form>
+      <a class="track-card-link" href="{% url 'tracking' %}">Хяналтын дэлгэрэнгүй <span aria-hidden="true">↗</span></a>
+    </div>
+  </div>
 </section>
-<section id="companies"><div class="d-flex justify-content-between align-items-end mb-3"><div><div class="section-kicker">ХАМТРАГЧИД</div><h2 class="h3 fw-bold mb-1">Нэгдсэн карго компаниуд</h2><p class="text-secondary mb-0">Баталгаажсан компаниа сонгон үйлчилгээнд холбогдоорой.</p></div></div>
-<div class="row g-3">{% for company in companies %}<div class="col-md-6 col-xl-4"><article class="card company-card h-100"><div class="card-body p-4"><div class="company-mark">▣</div><h3 class="h5 fw-bold mt-3">{{ company.name }}</h3><div class="text-secondary">{{ company.phone }}</div><div class="small text-secondary mt-2">{{ company.address }}</div><a class="btn btn-outline-primary mt-3" href="{% url 'signup' %}">Энэ компаниар бүртгүүлэх</a></div></article></div>{% empty %}<div class="col-12"><div class="empty-state">Одоогоор баталгаажсан компани байхгүй байна.</div></div>{% endfor %}</div></section>
-<section class="row g-3 mt-4"><div class="col-md-4"><div class="feature"><span>01</span><h3 class="h6 fw-bold">Олон компанийн ачаа</h3><p class="text-secondary small mb-0">Нэг хэрэглэгчийн самбарт бүх компанийн илгээмж харагдана.</p></div></div><div class="col-md-4"><div class="feature"><span>02</span><h3 class="h6 fw-bold">Ил тод явц</h3><p class="text-secondary small mb-0">Төлөв шинэчлэгдэх бүрд цагтай түүх үүснэ.</p></div></div><div class="col-md-4"><div class="feature"><span>03</span><h3 class="h6 fw-bold">Шууд харилцаа</h3><p class="text-secondary small mb-0">Ачаатай холбоотойгоор тухайн компанитай зурвасаар холбогдоно.</p></div></div></section>
+
+<section class="platform-stats" aria-label="CargoHub үзүүлэлтүүд">
+  <div class="platform-stat"><span class="platform-stat-value">{{ metrics.customer_count }}</span><span class="platform-stat-label">хэрэглэгч</span></div>
+  <div class="platform-stat"><span class="platform-stat-value">{{ metrics.company_count }}</span><span class="platform-stat-label">баталгаажсан карго компани</span></div>
+  <div class="platform-stat"><span class="platform-stat-value">{{ metrics.delivered_count }}</span><span class="platform-stat-label">амжилттай хүргэсэн ачаа</span></div>
+</section>
+
+<section class="cargo-directory-preview" id="companies">
+  <div class="directory-heading">
+    <div>
+      <div class="section-kicker">НЭГДСЭН КАТАЛОГ</div>
+      <h2>Карго компаниудтай танилц</h2>
+      <p>Үнэлгээ, үйлчилгээ, холбоо барих мэдээллээр нь харьцуулаарай.</p>
+    </div>
+    <a class="directory-all-link" href="{% url 'company_directory' %}">Бүх компани <span aria-hidden="true">→</span></a>
+  </div>
+  <div class="company-scroller" role="list" aria-label="Карго компаниуд">
+    {% for company in companies %}
+      <article class="directory-card cargo-showcase-card {% cycle 'tone-apricot' 'tone-sage' 'tone-slate' 'tone-sand' %}" role="listitem">
+        <a class="directory-card-main" href="{% url 'company_public_profile' company.pk %}">
+          <div class="cargo-card-art">
+            <div class="cargo-art-top"><span>НИЙТИЙН ТҮНШ</span><span>{{ forloop.counter|stringformat:"02d" }}</span></div>
+            <div class="cargo-art-route"><span>CN</span><i></i><span>MN</span></div>
+            {% include 'cargo/company_logo.html' with company=company logo_class='company-logo cargo-art-logo' %}
+            <span class="cargo-art-stamp">CARGOHUB · VERIFIED</span>
+          </div>
+          <div class="directory-card-heading cargo-card-title">
+            <div class="company-card-id">
+              <h3>{{ company.name }}</h3>
+              <span class="company-card-phone">{{ company.phone }}</span>
+            </div>
+            <span class="company-card-arrow" aria-hidden="true">↗</span>
+          </div>
+          <div class="company-rating-line">
+            {% if company.review_count %}
+              {% include 'cargo/rating_stars.html' with rating=company.average_rating %}
+              <strong>{{ company.average_rating|floatformat:1 }}</strong><span class="rating-count">({{ company.review_count }})</span>
+            {% else %}<span class="rating-empty">Үнэлгээ аваагүй</span>{% endif %}
+          </div>
+          <p class="company-card-address">{{ company.address|default:'Хаяг оруулаагүй'|truncatechars:76 }}</p>
+        </a>
+        <a class="directory-card-footer" href="{% url 'company_public_profile' company.pk %}">Профайл харах <span aria-hidden="true">→</span></a>
+      </article>
+    {% empty %}
+      <div class="empty-state directory-empty">Баталгаажсан компани нэмэгдэхэд энд харагдана.</div>
+    {% endfor %}
+  </div>
+  <div class="scroller-hint"><span>Хажуу тийш гүйлгэж бусад компанийг үзнэ үү</span><span aria-hidden="true">← ━━━ →</span></div>
+</section>
+
+<section class="home-benefits">
+  <div class="home-benefit"><span>01</span><h3>Олон карго, нэг бүртгэл</h3><p>Өөр өөр компаниар ирж буй илгээмжүүдээ нэг самбараас хянана.</p></div>
+  <div class="home-benefit"><span>02</span><h3>Үнэлгээг нь харьцуул</h3><p>Хэрэглэгчдийн 1–5 одны үнэлгээ, сэтгэгдлийг үзэж сонголтоо хийнэ.</p></div>
+  <div class="home-benefit"><span>03</span><h3>Явц нь ил тод</h3><p>Ачааны төлөв, түүх шинэчлэгдэх бүрд таны бүртгэлд харагдана.</p></div>
+</section>
 {% endblock %}

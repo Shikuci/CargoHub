@@ -1,8 +1,35 @@
-{% extends 'cargo/layout.html' %}{% block title %}Удирдлагын самбар · CargoHub{% endblock %}{% block content %}
-<header class="page-heading"><div><div class="section-kicker">ПЛАТФОРМЫН УДИРДЛАГА</div><h1 class="h2 fw-bold">Админы хяналтын самбар</h1><p class="text-secondary mb-0">Компани, ачаа, төлбөр, системийн үйл ажиллагааны тойм.</p></div><a class="btn btn-outline-primary" href="/admin/">Өгөгдөл удирдах</a></header>
-<div class="row g-3 my-3"><div class="col-6 col-xl-3"><div class="stat-card"><small>Компани</small><strong>{{ company_count }}</strong></div></div><div class="col-6 col-xl-3"><div class="stat-card"><small>Хэрэглэгч</small><strong>{{ customer_count }}</strong></div></div><div class="col-6 col-xl-3"><div class="stat-card"><small>Нийт ачаа</small><strong>{{ package_count }}</strong></div></div><div class="col-6 col-xl-3"><div class="stat-card"><small>Төлбөр хүлээгдэж буй</small><strong>{{ unpaid_count }}</strong></div></div></div>
-<section class="card section-card mb-4"><div class="section-title"><div><h2 class="h5 fw-bold mb-1">Компани баталгаажуулах</h2><p class="text-secondary small mb-0">Зөвшөөрсний дараа компани ачаа бүртгэж эхэлнэ.</p></div></div><div class="table-responsive"><table class="table align-middle mb-0"><thead><tr><th>Компани</th><th>Бүртгэлийн дугаар</th><th>Утас</th><th>Бүртгүүлсэн</th><th>Үйлдэл</th></tr></thead><tbody>{% for c in pending_companies %}<tr><td><strong>{{ c.name }}</strong><div class="small text-secondary">{{ c.owner.email }}</div></td><td>{{ c.registration_number }}</td><td>{{ c.phone }}</td><td>{{ c.created_at|date:'Y-m-d' }}</td><td><form method="post" action="{% url 'company_approval' c.pk %}">{% csrf_token %}<button class="btn btn-sm btn-primary" name="action" value="approve">Зөвшөөрөх</button></form></td></tr>{% empty %}<tr><td colspan="5"><div class="empty-state">Шалгах хүсэлт алга.</div></td></tr>{% endfor %}</tbody></table></div></section>
-<section class="card section-card mb-4"><div class="section-title"><h2 class="h5 fw-bold mb-0">Идэвхтэй компаниуд</h2></div><div class="table-responsive"><table class="table align-middle mb-0"><thead><tr><th>Компани</th><th>Холбоо барих</th><th>Ачаа</th><th>Төлөв</th><th>Үйлдэл</th></tr></thead><tbody>{% for c in active_companies %}<tr><td><strong>{{ c.name }}</strong><div class="small text-secondary">{{ c.registration_number }}</div></td><td>{{ c.owner.email }}<div class="small text-secondary">{{ c.phone }}</div></td><td>{{ c.packages.count }}</td><td><span class="badge text-bg-success">Идэвхтэй</span></td><td><form method="post" action="{% url 'company_approval' c.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-danger" name="action" value="suspend">Түр зогсоох</button></form></td></tr>{% empty %}<tr><td colspan="5" class="text-secondary">Идэвхтэй компани алга.</td></tr>{% endfor %}</tbody></table></div></section>
-<section class="card section-card mb-4"><div class="section-title"><h2 class="h5 fw-bold mb-0">Системийн үйл ажиллагаа</h2><a href="/admin/cargo/auditlog/">Бүгдийг харах</a></div><div class="table-responsive"><table class="table mb-0"><thead><tr><th>Үйлдэл</th><th>Хэрэглэгч</th><th>Төрөл</th><th>Огноо</th></tr></thead><tbody>{% for item in activity %}<tr><td>{{ item.action }}</td><td>{{ item.actor|default:'Систем' }}</td><td>{{ item.object_type }} · {{ item.object_id }}</td><td>{{ item.created_at|date:'Y-m-d H:i' }}</td></tr>{% empty %}<tr><td colspan="4" class="text-secondary">Одоогоор бүртгэгдсэн үйл ажиллагаа алга.</td></tr>{% endfor %}</tbody></table></div></section>
-<section class="card section-card"><div class="section-title"><h2 class="h5 fw-bold mb-0">Сүүлийн ачаанууд</h2></div><div class="table-responsive"><table class="table mb-0"><thead><tr><th>Дугаар</th><th>Компани</th><th>Хэрэглэгч</th><th>Үнэ</th><th>Төлөв</th></tr></thead><tbody>{% for p in packages %}<tr><td><a href="{% url 'tracking' %}?tracking_number={{ p.tracking_number }}">{{ p.tracking_number }}</a></td><td>{{ p.company.name }}</td><td>{{ p.customer }}</td><td>{{ p.shipping_price }} ₮</td><td>{{ p.get_status_display }}</td></tr>{% empty %}<tr><td colspan="5" class="text-secondary">Ачаа бүртгэгдээгүй.</td></tr>{% endfor %}</tbody></table></div></section>
+{% extends 'cargo/admin_layout.html' %}
+{% block title %}Удирдлагын самбар · CargoHub{% endblock %}
+{% block content %}
+<header class="page-heading">
+  <div>
+    <div class="section-kicker">ПЛАТФОРМЫН УДИРДЛАГА</div>
+    <h1 class="h2 fw-bold">Админы хяналтын самбар</h1>
+    <p class="text-secondary mb-0">Бүртгэл, компани, ачаа болон төлбөрийг нэг дор удирдана.</p>
+  </div>
+</header>
+<div class="row g-3 my-3">
+  <div class="col-6 col-xl-3"><a class="stat-card d-block text-decoration-none" href="{% url 'admin_companies' %}"><small>Компани</small><strong>{{ company_count }}</strong></a></div>
+  <div class="col-6 col-xl-3"><a class="stat-card d-block text-decoration-none" href="{% url 'admin_users' %}"><small>Хэрэглэгч / админ</small><strong>{{ user_count }}</strong></a></div>
+  <div class="col-6 col-xl-3"><a class="stat-card d-block text-decoration-none" href="{% url 'admin_packages' %}"><small>Нийт ачаа</small><strong>{{ package_count }}</strong></a></div>
+  <div class="col-6 col-xl-3"><a class="stat-card d-block text-decoration-none" href="{% url 'admin_payments' %}"><small>Төлбөр хүлээгдэж буй</small><strong>{{ unpaid_count }}</strong></a></div>
+</div>
+<section class="card section-card mb-4">
+  <div class="section-title"><div><h2 class="h5 fw-bold mb-1">Зөвшөөрөл хүлээж буй компани</h2><p class="text-secondary small mb-0">Эзэмшигчийн имэйл баталгаажсан компанийг зөвшөөрнө.</p></div><a href="{% url 'admin_companies' %}">Бүх компани →</a></div>
+  <div class="table-responsive"><table class="table align-middle mb-0"><thead><tr><th>Компани</th><th>Бүртгэлийн дугаар</th><th>Эзэмшигчийн имэйл</th><th>Үйлдэл</th></tr></thead><tbody>
+  {% for company in pending_companies %}<tr><td>{{ company.name }}</td><td>{{ company.registration_number }}</td><td>{{ company.owner.email }}</td><td><form method="post" action="{% url 'company_approval' company.pk %}">{% csrf_token %}<input type="hidden" name="return_to" value="dashboard"><button class="btn btn-sm btn-primary" name="action" value="approve" {% if not company.owner.email_verified %}disabled{% endif %}>Зөвшөөрөх</button></form></td></tr>
+  {% empty %}<tr><td colspan="4"><div class="empty-state">Хүлээгдэж буй хүсэлт алга.</div></td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+<div class="row g-3 mb-4">
+  <div class="col-md-4"><a class="feature d-block text-decoration-none" href="{% url 'admin_companies' %}"><span>01</span><h2 class="h6 fw-bold">Компани удирдах</h2><p class="text-secondary small mb-0">Зөвшөөрөх, түдгэлзүүлэх, төлөв хянах.</p></a></div>
+  <div class="col-md-4"><a class="feature d-block text-decoration-none" href="{% url 'admin_users' %}"><span>02</span><h2 class="h6 fw-bold">Хэрэглэгч удирдах</h2><p class="text-secondary small mb-0">Account шалгах, идэвхжүүлэх, шинэ админ үүсгэх.</p></a></div>
+  <div class="col-md-4"><a class="feature d-block text-decoration-none" href="{% url 'admin_packages' %}"><span>03</span><h2 class="h6 fw-bold">Ачаа ба төлбөр</h2><p class="text-secondary small mb-0">Бүх компанийн ачаа, төлөв, тарифыг хянах.</p></a></div>
+</div>
+<section class="card section-card">
+  <div class="section-title"><h2 class="h5 fw-bold mb-0">Сүүлийн үйл ажиллагаа</h2><a href="{% url 'admin_activity' %}">Бүгдийг харах →</a></div>
+  <div class="table-responsive"><table class="table mb-0"><thead><tr><th>Үйлдэл</th><th>Хэрэглэгч</th><th>Объект</th><th>Огноо</th></tr></thead><tbody>
+  {% for item in activity %}<tr><td>{{ item.action }}</td><td>{{ item.actor|default:'Систем' }}</td><td>{{ item.object_type }} · {{ item.object_id }}</td><td>{{ item.created_at|date:'Y-m-d H:i' }}</td></tr>{% empty %}<tr><td colspan="4" class="text-secondary">Үйл ажиллагааны бүртгэл алга.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
 {% endblock %}

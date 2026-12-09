@@ -3,10 +3,59 @@ from decimal import Decimal
 
 from django.contrib.auth.models import AbstractUser, BaseUserManager
 from django.core.exceptions import ValidationError
-from django.core.validators import MinValueValidator
-from django.db import models
+from django.core.validators import FileExtensionValidator, MaxValueValidator, MinValueValidator
+from django.db import models, transaction
 from django.db.models import Q
+from django.db.models.functions import Lower
 from django.utils import timezone
+
+
+def normalize_phone(value):
+    return "".join(character for character in (value or "") if character.isdigit())
+
+
+def canonical_phone(value):
+    digits = normalize_phone(value)
+    if digits.startswith("00976") and len(digits) == 13:
+        digits = digits[2:]
+    if digits.startswith("976") and len(digits) == 11:
+        return digits[3:]
+    return digits
+
+
+def phone_candidates(value):
+    normalized = canonical_phone(value)
+    if not normalized:
+        return set()
+    candidates = {normalized, normalize_phone(value)}
+    if len(normalized) == 8:
+        candidates.add(f"976{normalized}")
+        candidates.add(f"00976{normalized}")
+    return candidates
+
+
+def phone_is_in_use(value, *, excluding_user_id=None):
+    candidates = phone_candidates(value)
+    if not candidates:
+        return False
+    customer_ids = Customer.objects.filter(normalized_phone__in=candidates).values_list("user_id", flat=True)
+    company_ids = CargoCompany.objects.filter(normalized_phone__in=candidates).values_list("owner_id", flat=True)
+    claimed_ids = User.objects.filter(phone_normalized__in=candidates).values_list("pk", flat=True)
+    user_ids = set(customer_ids) | set(company_ids) | set(claimed_ids)
+    if excluding_user_id is not None:
+        user_ids.discard(excluding_user_id)
+    return bool(user_ids)
+
+
+def validate_image_size(image):
+    if image.size > 10 * 1024 * 1024:
+        raise ValidationError("Зургийн хэмжээ 10 МБ-аас бага байх ёстой.")
+
+
+IMAGE_VALIDATORS = [
+    FileExtensionValidator(allowed_extensions=["jpg", "jpeg", "png", "webp"]),
+    validate_image_size,
+]
 
 
 class UserManager(BaseUserManager):
@@ -38,11 +87,15 @@ class User(AbstractUser):
 
     username = None
     email = models.EmailField(unique=True)
+    phone_normalized = models.CharField(max_length=40, unique=True, null=True, blank=True, editable=False)
     role = models.CharField(max_length=16, choices=Role.choices, default=Role.CUSTOMER)
     email_verified = models.BooleanField(default=False)
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = []
     objects = UserManager()
+
+    class Meta(AbstractUser.Meta):
+        constraints = [models.UniqueConstraint(Lower("email"), name="user_email_ci_unique")]
 
     def __str__(self):
         return self.email
@@ -64,13 +117,24 @@ class CargoCompany(models.Model):
     name = models.CharField(max_length=200)
     registration_number = models.CharField(max_length=60, unique=True)
     phone = models.CharField(max_length=40)
+    normalized_phone = models.CharField(max_length=40, blank=True, db_index=True)
     address = models.CharField(max_length=255, blank=True)
+    warehouse_address = models.TextField(blank=True)
+    profile_image = models.ImageField(upload_to="companies/profiles/", blank=True, validators=IMAGE_VALIDATORS)
     is_approved = models.BooleanField(default=False)
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ["name"]
+
+    def save(self, *args, **kwargs):
+        self.normalized_phone = normalize_phone(self.phone)
+        if kwargs.get("update_fields") is not None:
+            kwargs["update_fields"] = set(kwargs["update_fields"]) | {"normalized_phone"}
+        with transaction.atomic():
+            super().save(*args, **kwargs)
+            User.objects.filter(pk=self.owner_id).update(phone_normalized=canonical_phone(self.phone) or None)
 
     def __str__(self):
         return self.name
@@ -79,7 +143,17 @@ class CargoCompany(models.Model):
 class Customer(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="customer_profile")
     phone = models.CharField(max_length=40, blank=True)
+    normalized_phone = models.CharField(max_length=40, blank=True, db_index=True)
+    profile_image = models.ImageField(upload_to="customers/profiles/", blank=True, validators=IMAGE_VALIDATORS)
     companies = models.ManyToManyField(CargoCompany, through="CompanyCustomer", related_name="customers")
+
+    def save(self, *args, **kwargs):
+        self.normalized_phone = normalize_phone(self.phone)
+        if kwargs.get("update_fields") is not None:
+            kwargs["update_fields"] = set(kwargs["update_fields"]) | {"normalized_phone"}
+        with transaction.atomic():
+            super().save(*args, **kwargs)
+            User.objects.filter(pk=self.user_id).update(phone_normalized=canonical_phone(self.phone) or None)
 
     def __str__(self):
         return self.user.get_full_name() or self.user.email
@@ -93,6 +167,25 @@ class CompanyCustomer(models.Model):
     class Meta:
         constraints = [models.UniqueConstraint(fields=["company", "customer"], name="unique_company_customer")]
         ordering = ["-joined_at"]
+
+
+class CargoReview(models.Model):
+    company = models.ForeignKey(CargoCompany, on_delete=models.CASCADE, related_name="reviews")
+    customer = models.ForeignKey(Customer, on_delete=models.CASCADE, related_name="cargo_reviews")
+    rating = models.PositiveSmallIntegerField(validators=[MinValueValidator(1), MaxValueValidator(5)])
+    body = models.TextField(max_length=1000, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["company", "customer"], name="unique_customer_company_review"),
+            models.CheckConstraint(condition=Q(rating__gte=1, rating__lte=5), name="cargo_review_rating_1_to_5"),
+        ]
+        ordering = ["-updated_at"]
+
+    def __str__(self):
+        return f"{self.company} · {self.rating}/5"
 
 
 class Tariff(models.Model):
@@ -127,10 +220,14 @@ class CargoPackage(models.Model):
         CANCELLED = "cancelled", "Цуцалсан"
 
     company = models.ForeignKey(CargoCompany, on_delete=models.PROTECT, related_name="packages")
-    customer = models.ForeignKey(Customer, on_delete=models.PROTECT, related_name="packages")
+    customer = models.ForeignKey(Customer, null=True, blank=True, on_delete=models.PROTECT, related_name="packages")
     tariff = models.ForeignKey(Tariff, on_delete=models.PROTECT, related_name="packages")
     tracking_number = models.CharField(max_length=24, unique=True, db_index=True, blank=True)
+    recipient_name = models.CharField(max_length=150, blank=True)
+    recipient_email = models.EmailField(blank=True)
+    recipient_phone = models.CharField(max_length=40, blank=True)
     description = models.CharField(max_length=240)
+    image = models.ImageField(upload_to="packages/", blank=True, validators=IMAGE_VALIDATORS)
     quantity = models.PositiveIntegerField(default=1, validators=[MinValueValidator(1)])
     weight_kg = models.DecimalField(max_digits=10, decimal_places=2, validators=[MinValueValidator(Decimal("0.01"))])
     dimensions = models.CharField(max_length=100, blank=True)
