@@ -5,8 +5,8 @@ CargoHub is a Mongolian-language Django platform for customers, cargo companies,
 ## Start locally
 
 1. Install dependencies: `pip install -r requirements.txt`.
-2. Confirm `.env` contains a unique `DJANGO_SECRET_KEY` plus the PostgreSQL database name, username, password, host, and port. Never commit `.env`.
-3. Create the database if it does not exist, then run `python manage.py migrate`.
+2. Set a unique `DJANGO_SECRET_KEY` in `.env` (copy `.env.example` to get started). Never commit `.env`.
+3. Run `python manage.py migrate` to prepare the SQLite database.
 4. Create the first administrator using `python manage.py createsuperuser`.
 5. Start the site using `python manage.py runserver` and open `http://127.0.0.1:8000/`.
 
@@ -46,4 +46,8 @@ The guest landing page is public. After login, the site sends users to a dashboa
 
 ## Checks
 
-Run `python manage.py check` for configuration checks. Run `python manage.py test --settings=config.test_settings` for automated tests. The test settings use an in-memory database and never modify PostgreSQL.
+Run `python manage.py check` for configuration checks. Run `python manage.py test --settings=config.test_settings` for automated tests. The test settings use an in-memory SQLite database and never modify the local application database.
+
+## Shared SQLite database
+
+The root `db.sqlite3` file is intentionally tracked so a Git clone or pull receives the same database snapshot. Do not push real customer, shipment, authentication, or other private data to a public repository. Every contributor works on a local copy after cloning; avoid pushing database updates while other contributors are editing the same database, because SQLite files are binary and Git cannot merge concurrent changes.
