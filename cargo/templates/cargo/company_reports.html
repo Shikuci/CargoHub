@@ -1,0 +1,74 @@
+{% extends 'cargo/layout.html' %}
+{% block title %}Тайлан · CargoHub{% endblock %}
+{% block content %}
+<header class="page-heading">
+  <div>
+    <div class="section-kicker">{{ company.name }}</div>
+    <h1 class="h2 fw-bold">Ачаа, төлбөрийн тайлан</h1>
+    <p class="text-secondary mb-0">Сонгосон хугацааны ачаа болон төлбөрийн нэгтгэл. Нэхэмжилсэн, төлөгдөөгүй дүнг ачаа бүртгэсэн огноогоор, төлөгдсөн дүнг төлбөр хийсэн огноогоор тооцно.</p>
+  </div>
+</header>
+
+<form method="get" class="card section-card mb-3">
+  <div class="row g-3 align-items-end">
+    <div class="col-sm-5 col-lg-4">
+      <label class="form-label" for="reportStartDate">Эхлэх огноо</label>
+      <input class="form-control" type="date" id="reportStartDate" name="start_date" value="{{ start_date }}" required>
+    </div>
+    <div class="col-sm-5 col-lg-4">
+      <label class="form-label" for="reportEndDate">Дуусах огноо</label>
+      <input class="form-control" type="date" id="reportEndDate" name="end_date" value="{{ end_date }}" required>
+    </div>
+    <div class="col-sm-2 d-flex gap-2 flex-wrap">
+      <button class="btn btn-primary" type="submit">Харах</button>
+      <button class="btn btn-outline-primary" type="submit" name="format" value="csv">CSV татах</button>
+    </div>
+  </div>
+  {% if date_error %}<div class="alert alert-danger mt-3 mb-0">{{ date_error }}</div>{% endif %}
+</form>
+
+<div class="row g-3 my-3">
+  <div class="col-sm-6 col-xl-3"><div class="stat-card"><small>Бүртгэсэн ачаа</small><strong>{{ total_packages }}</strong></div></div>
+  <div class="col-sm-6 col-xl-3"><div class="stat-card"><small>Нийт жин</small><strong>{{ total_weight }} кг</strong></div></div>
+  <div class="col-sm-6 col-xl-3"><div class="stat-card"><small>Нэхэмжилсэн тээврийн төлбөр</small><strong>{{ billed_total }} ₮</strong></div></div>
+  <div class="col-sm-6 col-xl-3"><div class="stat-card"><small>Сонгосон хугацаанд төлөгдсөн</small><strong>{{ paid_total }} ₮</strong></div></div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-4">
+    <section class="card section-card h-100">
+      <div class="section-title"><div><h2 class="h5 fw-bold mb-1">Ачааны төлөв</h2><p class="text-secondary small mb-0">Сонгосон хугацаанд бүртгэсэн ачаа</p></div></div>
+      {% for status in status_summary %}
+        <div class="d-flex justify-content-between border-bottom py-2"><span>{{ status.label }}</span><strong>{{ status.count }}</strong></div>
+      {% empty %}
+        <div class="empty-state">Энэ хугацаанд бүртгэл алга.</div>
+      {% endfor %}
+      <div class="d-flex justify-content-between pt-3"><span>Төлөгдөөгүй төлбөр</span><strong>{{ pending_total }} ₮</strong></div>
+    </section>
+  </div>
+  <div class="col-lg-8">
+    <section class="card section-card">
+      <div class="section-title"><div><h2 class="h5 fw-bold mb-1">Ачааны дэлгэрэнгүй</h2><p class="text-secondary small mb-0">Тайлангийн хугацаанд бүртгэсэн ачаанууд</p></div></div>
+      <div class="table-responsive">
+        <table class="table align-middle mb-0">
+          <thead><tr><th>Огноо</th><th>Tracking</th><th>Ачаа</th><th>Жин</th><th>Төлбөр</th><th>Төлөв / төлбөр</th></tr></thead>
+          <tbody>
+            {% for package in packages %}
+              <tr>
+                <td class="text-nowrap">{{ package.created_at|date:'Y-m-d' }}</td>
+                <td class="text-nowrap">{{ package.tracking_number }}</td>
+                <td>{{ package.description }}{% if package.recipient_name %}<div class="small text-secondary">{{ package.recipient_name }}</div>{% endif %}</td>
+                <td class="text-nowrap">{{ package.weight_kg }} кг</td>
+                <td class="text-nowrap">{{ package.shipping_price }} ₮</td>
+                <td><span class="status-pill">{{ package.get_status_display }}</span><div class="small text-secondary mt-1">{% if package.payment %}{{ package.payment.get_state_display }}{% else %}Төлбөр бүртгэлгүй{% endif %}</div></td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="6"><div class="empty-state">Энэ хугацаанд бүртгэсэн ачаа алга.</div></td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

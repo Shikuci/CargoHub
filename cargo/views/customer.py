@@ -213,14 +213,17 @@ def payment_batch_submit(request, batch_id):
 def payment_batch_cancel(request, batch_id):
     if request.user.role != User.Role.CUSTOMER:
         return redirect("dashboard")
-    batch = get_object_or_404(PaymentBatch, pk=batch_id, customer__user=request.user)
-    if batch.state == PaymentBatch.State.AWAITING_TRANSFER and not batch.qr_token:
-        batch.state = PaymentBatch.State.CANCELLED
-        batch.resolved_at = timezone.now()
-        batch.save(update_fields=["state", "resolved_at"])
-        messages.success(request, "Төлбөрийн хүсэлтийг цуцаллаа. Ачаануудаа дахин сонгож болно.")
-    else:
-        messages.error(request, "Илгээсэн хүсэлтийг компани шийдвэрлэх явцад байна.")
+    with transaction.atomic():
+        batch = get_object_or_404(
+            PaymentBatch.objects.select_for_update(), pk=batch_id, customer__user=request.user,
+        )
+        if batch.state == PaymentBatch.State.AWAITING_TRANSFER:
+            batch.state = PaymentBatch.State.CANCELLED
+            batch.resolved_at = timezone.now()
+            batch.save(update_fields=["state", "resolved_at"])
+            messages.success(request, "Payment request cancelled. You can select shipments again.")
+        else:
+            messages.error(request, "This payment request cannot be cancelled in its current state.")
     return redirect("dashboard")
 
 

@@ -1,10 +1,13 @@
+import csv
 from decimal import Decimal
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
-from django.db.models import Q, Sum
+from django.db.models import Count, Q, Sum
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils.dateparse import parse_date
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
@@ -161,6 +164,108 @@ def company_packages(request):
     if query:
         packages = packages.filter(Q(tracking_number__icontains=query) | Q(description__icontains=query))
     return render(request, "cargo/company_packages.html", {"company": company, "packages": packages[:100], "query": query, "status_choices": CargoPackage.Status.choices})
+
+
+@login_required
+def company_reports(request):
+    company = _owned_company(request)
+    if company is None:
+        return redirect("dashboard")
+    if not company.is_active or not company.is_approved:
+        messages.error(request, "Компани идэвхжээгүй тул тайланг харах боломжгүй.")
+        return redirect("dashboard")
+
+    today = timezone.localdate()
+    default_start = today.replace(day=1)
+    raw_start = request.GET.get("start_date", "")
+    raw_end = request.GET.get("end_date", "")
+    start_date = parse_date(raw_start) if raw_start else default_start
+    end_date = parse_date(raw_end) if raw_end else today
+    date_error = ""
+    if start_date is None or end_date is None:
+        date_error = "Огноог YYYY-MM-DD хэлбэрээр оруулна уу."
+        start_date, end_date = default_start, today
+    elif start_date > end_date:
+        date_error = "Эхлэх огноо дуусах огнооноос хойш байж болохгүй."
+        start_date, end_date = default_start, today
+
+    packages = (
+        company.packages.filter(created_at__date__gte=start_date, created_at__date__lte=end_date)
+        .select_related("tariff")
+        .prefetch_related("payment")
+        .order_by("-created_at")
+    )
+    package_totals = packages.aggregate(
+        count=Count("pk"),
+        weight=Sum("weight_kg"),
+        billed=Sum("shipping_price"),
+    )
+    company_payments = ShipmentPayment.objects.filter(package__company=company)
+    paid_amount = company_payments.filter(
+        state=ShipmentPayment.State.PAID,
+        paid_at__date__gte=start_date,
+        paid_at__date__lte=end_date,
+    ).aggregate(total=Sum("amount"))["total"] or Decimal("0")
+    pending_amount = company_payments.filter(
+        state=ShipmentPayment.State.PENDING,
+        package__created_at__date__gte=start_date,
+        package__created_at__date__lte=end_date,
+    ).aggregate(total=Sum("amount"))["total"] or Decimal("0")
+
+    if request.GET.get("format") == "csv" and not date_error:
+        response = HttpResponse(content_type="text/csv; charset=utf-8")
+        response["Content-Disposition"] = f'attachment; filename="cargohub-report-{start_date.isoformat()}-{end_date.isoformat()}.csv"'
+        response.write("\ufeff")
+        writer = csv.writer(response)
+        writer.writerow([
+            "Бүртгэсэн огноо", "Tracking дугаар", "Хүлээн авагч", "Ачааны нэр", "Тоо ширхэг",
+            "Жин (кг)", "Тариф", "Тээврийн төлбөр (₮)", "Ачааны төлөв", "Төлбөрийн төлөв", "Төлсөн огноо",
+        ])
+        status_labels = dict(CargoPackage.Status.choices)
+        payment_labels = dict(ShipmentPayment.State.choices)
+        for package in packages:
+            try:
+                payment = package.payment
+            except ShipmentPayment.DoesNotExist:
+                payment = None
+            cells = [
+                timezone.localtime(package.created_at).strftime("%Y-%m-%d %H:%M"),
+                package.tracking_number,
+                package.recipient_name,
+                package.description,
+                package.quantity,
+                package.weight_kg,
+                package.tariff_name_snapshot,
+                package.shipping_price,
+                status_labels.get(package.status, package.status),
+                payment_labels.get(payment.state, "Бүртгэлгүй") if payment else "Бүртгэлгүй",
+                timezone.localtime(payment.paid_at).strftime("%Y-%m-%d %H:%M") if payment and payment.paid_at else "",
+            ]
+            writer.writerow([
+                f"'{value}" if isinstance(value, str) and value.lstrip().startswith(("=", "+", "-", "@")) else value
+                for value in cells
+            ])
+        return response
+
+    status_counts = dict(packages.values_list("status").annotate(total=Count("pk")))
+    status_summary = [
+        {"label": label, "count": status_counts.get(value, 0)}
+        for value, label in CargoPackage.Status.choices
+        if status_counts.get(value, 0)
+    ]
+    return render(request, "cargo/company_reports.html", {
+        "company": company,
+        "packages": packages,
+        "start_date": start_date.isoformat(),
+        "end_date": end_date.isoformat(),
+        "date_error": date_error,
+        "total_packages": package_totals["count"] or 0,
+        "total_weight": package_totals["weight"] or Decimal("0"),
+        "billed_total": package_totals["billed"] or Decimal("0"),
+        "paid_total": paid_amount,
+        "pending_total": pending_amount,
+        "status_summary": status_summary,
+    })
 
 
 @login_required

@@ -33,6 +33,7 @@ urlpatterns = [
     path("accounts/verify-email/", views.verify_email, name="verify_email"),
     path("accounts/resend-code/", views.resend_code, name="resend_code"),
     path("company/packages/", views.company_packages, name="company_packages"),
+    path("company/reports/", views.company_reports, name="company_reports"),
     path("company/payments/", views.company_payment_batches, name="company_payment_batches"),
     path("company/payments/<int:batch_id>/review/", views.payment_batch_review, name="payment_batch_review"),
     path("packages/add/", views.package_create, name="package_create"),

@@ -17,7 +17,7 @@ from .admin import (
 )
 from .company import (dashboard_company, package_create, package_edit, package_status, company_packages,
                       tariff_list, tariff_update, company_customers, payment_update,
-                      company_payment_batches, payment_batch_review)
+                      company_payment_batches, payment_batch_review, company_reports)
 from .customer import (dashboard_customer, join_company, payment_batch_start, payment_batch, payment_batch_check,
                        payment_batch_submit, payment_batch_cancel)
 from .directory import company_directory, company_public_profile, review_company

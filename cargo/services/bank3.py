@@ -30,7 +30,17 @@ def _post(path, payload, token=None):
             result = json.loads(response.read().decode("utf-8"))
     except HTTPError as exc:
         if exc.code == 401:
-            raise Bank3Error("Bank3 хүсэлтийг зөвшөөрсөнгүй (401). Нэвтрэх мэдээллээ шалгана уу.") from exc
+            if token:
+                cache.delete("bank3_session_token")
+            phase = {
+                "login": "нэвтрэх",
+                "account": "дансны эрх авах",
+                "qr": "QR",
+            }.get(path, path)
+            raise Bank3Error(
+                f"Bank3-ийн {phase} хүсэлт 401 буцаалаа. "
+                "Энэ нь нэвтрэх мэдээлэл буруу гэдгийг дангаараа батлахгүй."
+            ) from exc
         raise Bank3Error(f"Bank3 хүсэлт амжилтгүй боллоо (HTTP {exc.code}).") from exc
     except (URLError, TimeoutError, OSError, ValueError, json.JSONDecodeError) as exc:
         raise Bank3Error("Bank3 үйлчилгээтэй холбогдож чадсангүй. Дахин оролдоно уу.") from exc

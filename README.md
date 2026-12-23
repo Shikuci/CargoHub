@@ -31,6 +31,7 @@ The guest landing page is public. After login, the site sends users to a dashboa
 - Create and edit its own tariffs and set a tariff inactive.
 - Register a package using only its own tariff. The recipient is linked automatically by email or phone when a unique CargoHub account matches; unmatched recipients are retained as external orders.
 - Update shipment status and location, view its own customer list, and confirm or reject customer bank-transfer requests.
+- View date-filtered shipment and payment reports, including shipment totals, payment totals, status counts, and a downloadable CSV.
 - See and reply to its own conversations.
 
 ### Administrator
