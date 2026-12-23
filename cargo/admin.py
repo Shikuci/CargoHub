@@ -12,6 +12,7 @@ from .models import (
     EmailVerificationCode,
     Message,
     Notification,
+    PaymentBatch,
     ShipmentPayment,
     Tariff,
     User,
@@ -69,6 +70,14 @@ class ShipmentPaymentAdmin(admin.ModelAdmin):
     list_display = ("package", "amount", "state", "paid_at")
     list_filter = ("state",)
     search_fields = ("package__tracking_number",)
+
+
+@admin.register(PaymentBatch)
+class PaymentBatchAdmin(admin.ModelAdmin):
+    list_display = ("reference", "company", "customer", "amount", "state", "created_at", "resolved_at")
+    list_filter = ("state", "company", "created_at")
+    search_fields = ("reference", "customer__user__email", "company__name", "transfer_reference")
+    readonly_fields = ("reference", "amount", "created_at", "submitted_at", "resolved_at")
 
 
 @admin.register(AuditLog)

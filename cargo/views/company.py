@@ -16,6 +16,7 @@ from cargo.models import (
     CompanyCustomer,
     Customer,
     Notification,
+    PaymentBatch,
     ShipmentPayment,
     Tariff,
     User,
@@ -94,6 +95,9 @@ def package_edit(request, package_id):
         payment = None
     if payment and payment.state != ShipmentPayment.State.PENDING:
         messages.error(request, "Төлбөр баталгаажсан ачааны үнийг өөрчлөх боломжгүй.")
+        return redirect("company_packages")
+    if payment and payment.transfer_batches.filter(state__in=PaymentBatch.ACTIVE_STATES).exists():
+        messages.error(request, "Шилжүүлгийн хүсэлт шийдвэрлэгдэж байгаа тул энэ ачааны мэдээллийг одоогоор өөрчлөх боломжгүй.")
         return redirect("company_packages")
     form = PackageForm(request.POST or None, request.FILES or None, instance=package, company=company)
     if request.method == "POST" and form.is_valid():
@@ -211,6 +215,9 @@ def payment_update(request, package_id):
     if company is None or not company.is_approved or not company.is_active:
         return redirect("dashboard")
     payment = get_object_or_404(ShipmentPayment, package__pk=package_id, package__company=company)
+    if payment.transfer_batches.filter(state__in=PaymentBatch.ACTIVE_STATES).exists():
+        messages.error(request, "Энэ төлбөр шилжүүлгийн хүсэлтэд холбогдсон байна. Хүсэлтийг эхлээд шийдвэрлэнэ үү.")
+        return redirect("company_packages")
     new_state = request.POST.get("state")
     if new_state not in ShipmentPayment.State.values:
         messages.error(request, "Төлбөрийн төлөв буруу байна.")
@@ -221,3 +228,87 @@ def payment_update(request, package_id):
         AuditLog.objects.create(actor=request.user, action="payment.status_updated", object_type="ShipmentPayment", object_id=str(payment.pk), details={"state": new_state})
         messages.success(request, "Төлбөрийн төлөв шинэчлэгдлээ.")
     return redirect("company_packages")
+
+
+@login_required
+def company_payment_batches(request):
+    company = _owned_company(request)
+    if company is None:
+        return redirect("dashboard")
+    if not company.is_active or not company.is_approved:
+        messages.error(request, "Компани идэвхгүй байна.")
+        return redirect("dashboard")
+    batches = (
+        PaymentBatch.objects.filter(company=company)
+        .select_related("customer__user")
+        .prefetch_related("payments__package")
+        .order_by("-created_at")
+    )
+    return render(request, "cargo/company_payment_batches.html", {
+        "company": company,
+        "batches": batches,
+    })
+
+
+@login_required
+@require_POST
+def payment_batch_review(request, batch_id):
+    company = _owned_company(request)
+    if company is None or not company.is_active or not company.is_approved:
+        return redirect("dashboard")
+    batch = get_object_or_404(PaymentBatch, pk=batch_id, company=company)
+    action = request.POST.get("action")
+    if batch.state != PaymentBatch.State.SUBMITTED:
+        messages.error(request, "Зөвхөн баталгаажуулах хүсэлт илгээсэн шилжүүлгийг шийдвэрлэнэ.")
+        return redirect("company_payment_batches")
+
+    with transaction.atomic():
+        batch = PaymentBatch.objects.select_for_update().get(pk=batch.pk, company=company)
+        if batch.state != PaymentBatch.State.SUBMITTED:
+            messages.error(request, "Энэ хүсэлтийг аль хэдийн шийдвэрлэсэн байна.")
+            return redirect("company_payment_batches")
+        now = timezone.now()
+        if action == "confirm":
+            payments = list(batch.payments.select_for_update().select_related("package"))
+            if not payments or any(
+                payment.state != ShipmentPayment.State.PENDING or payment.package.company_id != company.pk
+                for payment in payments
+            ):
+                messages.error(request, "Энэ хүсэлтийн ачааны төлбөр өөрчлөгдсөн байна. Баталгаажуулах боломжгүй.")
+                return redirect("company_payment_batches")
+            ShipmentPayment.objects.filter(pk__in=[payment.pk for payment in payments]).update(
+                state=ShipmentPayment.State.PAID,
+                paid_at=now,
+            )
+            batch.state = PaymentBatch.State.CONFIRMED
+            batch.resolution_note = "Банкны шилжүүлэг баталгаажсан."
+            action_name = "payment_batch.confirmed"
+            success_text = f"{batch.reference} шилжүүлгийг баталгаажууллаа."
+        elif action == "reject":
+            batch.state = PaymentBatch.State.REJECTED
+            batch.resolution_note = request.POST.get("resolution_note", "").strip()[:300] or "Гүйлгээ баталгаажаагүй."
+            action_name = "payment_batch.rejected"
+            success_text = f"{batch.reference} хүсэлтэд татгалзсан хариу өглөө."
+        else:
+            messages.error(request, "Үйлдэл буруу байна.")
+            return redirect("company_payment_batches")
+
+        batch.resolved_at = now
+        batch.save(update_fields=["state", "resolution_note", "resolved_at"])
+        Notification.objects.create(
+            user=batch.customer.user,
+            text=(
+                f"{batch.reference} дугаартай {batch.amount} ₮ шилжүүлгийг {company.name} баталгаажууллаа."
+                if action == "confirm"
+                else f"{batch.reference} дугаартай шилжүүлгийг {company.name} баталгаажуулсангүй: {batch.resolution_note}"
+            )[:300],
+        )
+        AuditLog.objects.create(
+            actor=request.user,
+            action=action_name,
+            object_type="PaymentBatch",
+            object_id=str(batch.pk),
+            details={"reference": batch.reference, "amount": str(batch.amount)},
+        )
+    messages.success(request, success_text)
+    return redirect("company_payment_batches")

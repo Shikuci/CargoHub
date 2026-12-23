@@ -120,6 +120,9 @@ class CargoCompany(models.Model):
     normalized_phone = models.CharField(max_length=40, blank=True, db_index=True)
     address = models.CharField(max_length=255, blank=True)
     warehouse_address = models.TextField(blank=True)
+    bank_name = models.CharField(max_length=100, blank=True)
+    bank_account_name = models.CharField(max_length=150, blank=True)
+    bank_account_number = models.CharField(max_length=60, blank=True)
     profile_image = models.ImageField(upload_to="companies/profiles/", blank=True, validators=IMAGE_VALIDATORS)
     is_approved = models.BooleanField(default=False)
     is_active = models.BooleanField(default=True)
@@ -298,6 +301,52 @@ class ShipmentPayment(models.Model):
     state = models.CharField(max_length=12, choices=State.choices, default=State.PENDING)
     created_at = models.DateTimeField(auto_now_add=True)
     paid_at = models.DateTimeField(null=True, blank=True)
+
+
+class PaymentBatch(models.Model):
+    class State(models.TextChoices):
+        AWAITING_TRANSFER = "awaiting_transfer", "Шилжүүлэг хүлээгдэж байна"
+        SUBMITTED = "submitted", "Баталгаажуулах хүсэлт"
+        CONFIRMED = "confirmed", "Баталгаажсан"
+        REJECTED = "rejected", "Татгалзсан"
+        CANCELLED = "cancelled", "Цуцалсан"
+
+    ACTIVE_STATES = (State.AWAITING_TRANSFER, State.SUBMITTED)
+
+    customer = models.ForeignKey(Customer, on_delete=models.PROTECT, related_name="payment_batches")
+    company = models.ForeignKey(CargoCompany, on_delete=models.PROTECT, related_name="payment_batches")
+    payments = models.ManyToManyField(ShipmentPayment, related_name="transfer_batches")
+    reference = models.CharField(max_length=24, unique=True, blank=True)
+    amount = models.DecimalField(max_digits=14, decimal_places=2)
+    bank_name = models.CharField(max_length=100)
+    bank_account_name = models.CharField(max_length=150)
+    bank_account_number = models.CharField(max_length=60)
+    qr_token = models.CharField(max_length=255, blank=True)
+    qr_image = models.TextField(blank=True)
+    qr_text = models.TextField(blank=True)
+    state = models.CharField(max_length=20, choices=State.choices, default=State.AWAITING_TRANSFER)
+    transfer_reference = models.CharField(max_length=120, blank=True)
+    resolution_note = models.CharField(max_length=300, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    submitted_at = models.DateTimeField(null=True, blank=True)
+    resolved_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def save(self, *args, **kwargs):
+        if not self.reference:
+            for _ in range(5):
+                candidate = f"CHP{timezone.now():%y%m%d}{secrets.token_hex(4).upper()}"
+                if not type(self).objects.filter(reference=candidate).exists():
+                    self.reference = candidate
+                    break
+            if not self.reference:
+                raise RuntimeError("Давтагдаагүй төлбөрийн дугаар үүсгэж чадсангүй.")
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return self.reference
 
 
 class Conversation(models.Model):

@@ -415,6 +415,11 @@ footer { color: var(--muted); }
 .profile-edit-heading h2 { margin: .3rem 0 0; font-size: 1.45rem; font-weight: 740; }
 .profile-edit-card .form-control, .profile-edit-card .form-select { padding: .72rem .85rem; }
 .profile-image-preview { border-radius: 50%; }
+.payment-selection-form { background: #fffdfa; }
+.payment-selection-form .form-check-input { width: 1.1rem; height: 1.1rem; }
+.payment-bank-details { display: grid; grid-template-columns: minmax(110px, .7fr) 1.3fr; gap: 9px 16px; }
+.payment-bank-details dt { color: #81766b; font-size: .82rem; font-weight: 600; }
+.payment-bank-details dd { overflow-wrap: anywhere; margin: 0; color: #29241f; }
 @media (max-width: 767px) {
   .profile-overview-head { align-items: flex-start; flex-wrap: wrap; gap: 16px; }
   .profile-avatar-large { width: 74px; height: 74px; }

@@ -22,6 +22,7 @@
       </div>
       <a class="btn btn-outline-primary" href="{% url 'profile' %}">Буцах</a>
     </div>
+    {% if user.role == 'company' %}<div class="alert alert-info">Хэрэглэгчдэд банкны шилжүүлгийн заавар харуулахын тулд банк, данс эзэмшигчийн нэр, дансны дугаараа оруулна уу.</div>{% endif %}
     <form method="post" enctype="multipart/form-data">
       {% csrf_token %}
       {% for field in user_form %}
@@ -67,6 +68,9 @@
         <div class="profile-detail"><span>Улсын бүртгэлийн дугаар</span><strong>{{ profile_object.registration_number }}</strong></div>
         <div class="profile-detail"><span>Оффисын хаяг</span><strong>{{ profile_object.address|default:'Оруулаагүй' }}</strong></div>
         <div class="profile-detail profile-detail-wide"><span>Гадаад агуулахын хаяг</span><strong>{{ profile_object.warehouse_address|default:'Оруулаагүй'|linebreaksbr }}</strong></div>
+        <div class="profile-detail"><span>Банк</span><strong>{{ profile_object.bank_name|default:'Оруулаагүй' }}</strong></div>
+        <div class="profile-detail"><span>Данс эзэмшигч</span><strong>{{ profile_object.bank_account_name|default:'Оруулаагүй' }}</strong></div>
+        <div class="profile-detail profile-detail-wide"><span>Банкны данс</span><strong>{{ profile_object.bank_account_number|default:'Оруулаагүй' }}</strong></div>
       {% endif %}
     </div>
     <div class="profile-overview-actions"><a class="btn btn-primary" href="{% url 'profile' %}?edit=1">Профайл засах <span aria-hidden="true">→</span></a></div>

@@ -20,16 +20,17 @@ The guest landing page is public. After login, the site sends users to a dashboa
 - View and edit the account name and phone number, browse approved company profiles, and copy a company's overseas warehouse address.
 - Join multiple approved cargo companies.
 - See packages from every joined company in one dashboard.
+- Select any unpaid shipments for one company, view its bank account and transfer amount, then report the transfer for company confirmation.
 - Search by tracking number and see company, shipment details, saved tariff price, current state, and timestamped status history.
 - Start a conversation with a joined company, reply, and see notices.
 
 ### Cargo company
 
 - Register and verify its account. The company waits for administrator approval before managing cargo.
-- View and edit its profile, including the overseas warehouse address shown on its public company profile.
+- View and edit its profile, including its bank name, account holder, and account number for customer transfers.
 - Create and edit its own tariffs and set a tariff inactive.
 - Register a package using only its own tariff. The recipient is linked automatically by email or phone when a unique CargoHub account matches; unmatched recipients are retained as external orders.
-- Update shipment status and location, view its own customer list, and manage payment state.
+- Update shipment status and location, view its own customer list, and confirm or reject customer bank-transfer requests.
 - See and reply to its own conversations.
 
 ### Administrator
@@ -42,6 +43,9 @@ The guest landing page is public. After login, the site sends users to a dashboa
 - One customer can connect to multiple companies through `CompanyCustomer`.
 - Every package references one company and one of that company's tariffs. Its customer link is optional so external orders can be tracked without a CargoHub account.
 - Package price and tariff values are snapshotted at registration, so later tariff edits do not change older shipments.
+- A payment batch can only contain unpaid shipments for one company. Customers can pay its total using a Bank3 QR code; the app checks the Bank3 QR status and marks the shipment payments paid after Bank3 reports payment.
+- Configure `BANK3_EMAIL`, `BANK3_PASSWORD`, and `BANK3_ACCOUNT_ID` in the server environment or local `.env`. The app hashes the password with SHA-256 for Bank3 login and keeps Bank3 credentials out of the browser and repository.
+- CargoHub checks QR status while the customer's payment page is open. Bank3 does not send a callback/webhook, so payment confirmation does not run in the background after the page is closed.
 - Status changes append to `CargoStatusHistory`.
 - Company views always filter by the logged-in owner's company. Customers only see their own records; administrators can oversee all records.
 - Email verification codes are stored hashed, expire after ten minutes, and allow at most five attempts.

@@ -70,6 +70,9 @@ EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
 EMAIL_USE_TLS = os.getenv("EMAIL_USE_TLS", "true").lower() == "true"
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL") or EMAIL_HOST_USER or "CargoHub <noreply@cargohub.local>"
+BANK3_EMAIL = os.getenv("BANK3_EMAIL", "")
+BANK3_PASSWORD = os.getenv("BANK3_PASSWORD", "")
+BANK3_ACCOUNT_ID = os.getenv("BANK3_ACCOUNT_ID", "")
 SMTP_CONFIGURED = bool(EMAIL_HOST and EMAIL_HOST_USER and EMAIL_HOST_PASSWORD)
 if SMTP_CONFIGURED:
     EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"

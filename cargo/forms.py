@@ -207,7 +207,10 @@ class CustomerProfileForm(forms.ModelForm):
 class CompanyProfileForm(forms.ModelForm):
     class Meta:
         model = CargoCompany
-        fields = ("name", "registration_number", "phone", "address", "warehouse_address", "profile_image")
+        fields = (
+            "name", "registration_number", "phone", "address", "warehouse_address", "profile_image",
+            "bank_name", "bank_account_name", "bank_account_number",
+        )
         labels = {
             "name": "Компанийн нэр",
             "registration_number": "Улсын бүртгэлийн дугаар",
@@ -215,6 +218,9 @@ class CompanyProfileForm(forms.ModelForm):
             "address": "Оффисын хаяг",
             "warehouse_address": "Гадаад агуулахын хаяг",
             "profile_image": "Компанийн зураг / лого",
+            "bank_name": "Банкны нэр",
+            "bank_account_name": "Данс эзэмшигчийн нэр",
+            "bank_account_number": "Банкны дансны дугаар",
         }
         widgets = {
             "warehouse_address": forms.Textarea(attrs={"rows": 3}),

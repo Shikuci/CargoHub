@@ -1,0 +1,22 @@
+{% extends 'cargo/layout.html' %}
+{% block title %}Шилжүүлгийн хүсэлтүүд · CargoHub{% endblock %}
+{% block content %}
+<header class="page-heading"><div><div class="section-kicker">{{ company.name }}</div><h1 class="h2 fw-bold">Шилжүүлгийн хүсэлтүүд</h1><p class="text-secondary mb-0">Хэрэглэгч банкны апп-аас мэдэгдсэн шилжүүлгүүдийг шалгаж баталгаажуулна.</p></div><a class="btn btn-outline-primary" href="{% url 'company_packages' %}">Ачаанууд</a></header>
+<section class="card section-card"><div class="table-responsive"><table class="table align-middle mb-0"><thead><tr><th>Хүсэлт</th><th>Хэрэглэгч</th><th>Ачаанууд</th><th>Нийт</th><th>Төлөв</th><th>Үйлдэл</th></tr></thead><tbody>
+{% for batch in batches %}
+  <tr>
+    <td><strong>{{ batch.reference }}</strong><div class="small text-secondary">{{ batch.created_at|date:'Y-m-d H:i' }}</div></td>
+    <td>{{ batch.customer.user.get_full_name|default:batch.customer.user.email }}<div class="small text-secondary">{{ batch.customer.user.email }}</div></td>
+    <td>{% for payment in batch.payments.all %}<div><a href="{% url 'tracking' %}?tracking_number={{ payment.package.tracking_number }}">{{ payment.package.tracking_number }}</a> · {{ payment.amount }} ₮</div>{% endfor %}{% if batch.transfer_reference %}<div class="small text-secondary mt-1">Гүйлгээ: {{ batch.transfer_reference }}</div>{% endif %}</td>
+    <td class="text-nowrap">{{ batch.amount }} ₮</td>
+    <td><span class="status-pill">{{ batch.get_state_display }}</span>{% if batch.resolution_note %}<div class="small text-secondary mt-1">{{ batch.resolution_note }}</div>{% endif %}</td>
+    <td>
+      {% if batch.state == 'submitted' %}
+        <form method="post" action="{% url 'payment_batch_review' batch.pk %}" class="d-grid gap-2">{% csrf_token %}<button class="btn btn-sm btn-success" name="action" value="confirm" type="submit">Шилжүүлэг батлах</button><input class="form-control form-control-sm" name="resolution_note" maxlength="300" placeholder="Татгалзах шалтгаан"><button class="btn btn-sm btn-outline-danger" name="action" value="reject" type="submit">Татгалзах</button></form>
+      {% elif batch.state == 'awaiting_transfer' %}<span class="small text-secondary">Хэрэглэгч шилжүүлэг хийнэ.</span>
+      {% else %}<span class="small text-secondary">Шийдвэрлэсэн</span>{% endif %}
+    </td>
+  </tr>
+{% empty %}<tr><td colspan="6"><div class="empty-state">Одоогоор шилжүүлгийн хүсэлт алга.</div></td></tr>{% endfor %}
+</tbody></table></div></section>
+{% endblock %}

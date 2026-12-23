@@ -13,6 +13,7 @@ from cargo.models import (
     Customer,
     Message,
     Notification,
+    PaymentBatch,
     ShipmentPayment,
     Tariff,
     User,
@@ -250,6 +251,9 @@ def admin_payment_update(request, payment_id):
     if _deny_non_admin(request):
         return HttpResponseForbidden("Админы эрх шаардлагатай.")
     payment = get_object_or_404(ShipmentPayment, pk=payment_id)
+    if payment.transfer_batches.filter(state__in=PaymentBatch.ACTIVE_STATES).exists():
+        messages.error(request, "Энэ төлбөр шилжүүлгийн хүсэлтэд холбогдсон тул хүсэлт шийдвэрлэгдэх хүртэл төлөвийг өөрчлөх боломжгүй.")
+        return redirect("admin_payments")
     state = request.POST.get("state", "")
     if state not in ShipmentPayment.State.values:
         messages.error(request, "Төлбөрийн төлөв буруу байна.")
